@@ -65,15 +65,14 @@ class EmbeddingModel:
     def get_model(cls):
         """Lazy-load model lần đầu tiên"""
         if cls._model is None:
-            logger.info("[Embedding] Loading multilingual-e5-large (lần đầu, mất ~30s)...")
+            from config import EMBEDDING_MODEL
+            logger.info(f"[Embedding] Loading {EMBEDDING_MODEL} (lần đầu, mất ~30s)...")
             try:
                 from sentence_transformers import SentenceTransformer
-                cls._model = SentenceTransformer(
-                    "intfloat/multilingual-e5-large",
-                )
-                logger.info("[Embedding] multilingual-e5-large loaded OK")
+                cls._model = SentenceTransformer(EMBEDDING_MODEL)
+                logger.info(f"[Embedding] {EMBEDDING_MODEL} loaded OK")
             except Exception as e:
-                logger.error(f"[Embedding] Không thể load e5-large: {e}")
+                logger.error(f"[Embedding] Không thể load {EMBEDDING_MODEL}: {e}")
                 raise
         return cls._model
 

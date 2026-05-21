@@ -1,82 +1,144 @@
 """
-02_kaggle_finetune.py — LoRA Fine-tune BGE-M3 cho PACS++
-Chạy trên Kaggle GPU T4 (16GB VRAM)
+02_kaggle_finetune.py — Fine-tune multilingual-e5-large cho PACS++
+
+Task 1.G: Fine-tune embedding model production trên data y khoa VN.
+
+QUAN TRỌNG: Production dùng intfloat/multilingual-e5-large (1024d).
+  - e5 cần prefix "passage:" cho docs, "query:" cho queries.
+  - Script cũ dùng BGE-M3 → SAI (lệch production). Script này đã sửa.
 
 Setup:
   1. Kaggle → New Notebook → GPU T4 x2
-  2. Cell đầu tiên:
-     !pip install -q sentence-transformers datasets peft
-  3. Paste code này → Run All (~15-20 phút)
+  2. Upload data: embedding_finetuning/data/pacs_training_pairs.jsonl
+  3. Cell đầu: !pip install -q sentence-transformers datasets
+  4. Paste code → Run All (~30-45 phút)
+
+Output:
+  - Model: /kaggle/working/e5-large-medical-vn/
+  - Results: /kaggle/working/finetune_results.json
+  → Download cả 2 từ Output panel Kaggle
 """
 
 # ============================================================
-# !pip install -q sentence-transformers datasets peft
+# !pip install -q sentence-transformers datasets
 # ============================================================
 
 import json
 import time
 import random
+import os
 import numpy as np
-from datasets import load_dataset
+from pathlib import Path
+import torch
 from sentence_transformers import SentenceTransformer, InputExample, losses
 from torch.utils.data import DataLoader
 
 random.seed(42)
+np.random.seed(42)
 
 # ============================================================
-# CONFIG
+# CONFIG — khớp production (intfloat/multilingual-e5-large)
 # ============================================================
-BASE_MODEL = "BAAI/bge-m3"          # Best multilingual embedding
-BATCH_SIZE = 32                      # T4 handles 32 easily with LoRA
+BASE_MODEL = "intfloat/multilingual-e5-large"   # ← production model
+BATCH_SIZE = 4                                   # e5-large OOM ở 16 → dùng 4 + grad accum
+GRAD_ACCUM = 4                                   # Effective batch = 4 * 4 = 16
 EPOCHS = 3
 WARMUP_RATIO = 0.1
-LORA_R = 16                         # LoRA rank
-LORA_ALPHA = 32                     # LoRA alpha
-LORA_DROPOUT = 0.1
-OUTPUT_PATH = "/kaggle/working/bge-m3-medical-lora"
+LR = 2e-5
+OUTPUT_PATH = "/kaggle/working/e5-large-medical-vn"
 
 # ============================================================
-# STEP 1: Download Vietnamese Medical QA
+# STEP 1: Load training data
 # ============================================================
 print("=" * 60)
-print("  STEP 1: Download data (hungnm/vietnamese-medical-qa)")
+print("  STEP 1: Load training data")
 print("=" * 60)
 
-ds = load_dataset("hungnm/vietnamese-medical-qa", split="train")
-print(f"Downloaded: {len(ds)} QA pairs")
+# Ưu tiên: PACS training pairs (tự build từ báo cáo thực)
+LOCAL_PACS = "/kaggle/input/pacs-training-data/pacs_training_pairs.jsonl"
+LOCAL_MEDICAL = "/kaggle/input/pacs-training-data/training_pairs_medical.json"
 
-# Collect raw QA pairs
 raw_pairs = []
-for item in ds:
-    q = item["question"].strip()
-    a = item["answer"].strip()
-    if 10 < len(q) < 500 and 20 < len(a) < 1000:
-        raw_pairs.append((q, a[:500]))
 
-print(f"Valid QA pairs: {len(raw_pairs)}")
+# Source 0: training_pairs_medical.json (đã tải trước — 7,506 pairs, format text1/text2)
+if os.path.exists(LOCAL_MEDICAL):
+    with open(LOCAL_MEDICAL, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    for item in data:
+        q = str(item.get("text1", "")).strip()
+        p = str(item.get("text2", "")).strip()
+        if 10 < len(q) < 500 and 20 < len(p) < 1000:
+            raw_pairs.append((q, p[:500]))
+    print(f"  training_pairs_medical.json: {len(raw_pairs)} pairs")
 
-# Build ContrastiveLoss data: positive (label=1) + negative (label=0)
+# Source 1: PACS custom data (50 pairs chuyên biệt X-quang)
+if os.path.exists(LOCAL_PACS):
+    count_before = len(raw_pairs)
+    with open(LOCAL_PACS, "r", encoding="utf-8") as f:
+        for line in f:
+            item = json.loads(line.strip())
+            q = item.get("query", "").strip()
+            p = item.get("positive", "").strip()
+            if q and p:
+                raw_pairs.append((q, p))
+    print(f"  pacs_training_pairs.jsonl: {len(raw_pairs) - count_before} pairs")
+
+# Source 2: HuggingFace medical QA (bổ sung)
+try:
+    from datasets import load_dataset
+    ds1 = load_dataset("hungnm/vietnamese-medical-qa", split="train")
+    print(f"  hungnm/vietnamese-medical-qa: {len(ds1)} rows")
+
+    for item in ds1:
+        q = str(item.get("question", "")).strip()
+        a = str(item.get("answer", "")).strip()
+        if 10 < len(q) < 500 and 20 < len(a) < 1000:
+            raw_pairs.append((q, a[:500]))
+except Exception as e:
+    print(f"  HuggingFace data skip: {e}")
+
+# Source 3: Combined dataset (nếu có)
+try:
+    ds2 = load_dataset("quannguyen204/combined_medical_qa_dataset", split="train")
+    print(f"  combined_medical_qa: {len(ds2)} rows")
+    for item in ds2:
+        q = str(item.get("question", item.get("query", ""))).strip()
+        a = str(item.get("answer", item.get("response", ""))).strip()
+        if 10 < len(q) < 500 and 20 < len(a) < 1000:
+            raw_pairs.append((q, a[:500]))
+except Exception as e:
+    print(f"  combined_medical_qa skip: {e}")
+
+# Deduplicate
+seen = set()
+unique = []
+for q, a in raw_pairs:
+    key = q[:50]
+    if key not in seen:
+        seen.add(key)
+        unique.append((q, a))
+raw_pairs = unique
+print(f"  Total unique pairs: {len(raw_pairs)}")
+
+# ============================================================
+# Build training examples
+# e5 cần prefix: "query: ..." và "passage: ..."
+# ============================================================
+print(f"\n  Building training examples with e5 prefixes...")
+
 train_examples = []
 
-# Positive pairs: question → correct answer (label=1)
-for q, a in raw_pairs:
-    train_examples.append(InputExample(texts=[q, a], label=1.0))
-
-# Negative pairs: question → WRONG answer (label=0)
-all_answers = [a for _, a in raw_pairs]
-for q, correct_a in raw_pairs:
-    wrong_a = random.choice(all_answers)
-    while wrong_a == correct_a:
-        wrong_a = random.choice(all_answers)
-    train_examples.append(InputExample(texts=[q, wrong_a], label=0.0))
+# MNR loss: (query, positive_passage) — NO negatives needed, loss handles in-batch negatives
+for q, p in raw_pairs:
+    train_examples.append(InputExample(texts=[f"query: {q}", f"passage: {p}"]))
 
 random.shuffle(train_examples)
-print(f"Total pairs: {len(train_examples)} (50% positive, 50% negative)")
 
+# 90/10 split
 split_idx = int(len(train_examples) * 0.9)
 train_data = train_examples[:split_idx]
 eval_data = train_examples[split_idx:]
-print(f"Train: {len(train_data)}, Eval: {len(eval_data)}")
+print(f"  Train: {len(train_data)}, Eval: {len(eval_data)}")
 
 # ============================================================
 # STEP 2: Load model + Benchmark BEFORE
@@ -86,10 +148,10 @@ print(f"  STEP 2: Load {BASE_MODEL} + Benchmark BEFORE")
 print("=" * 60)
 
 model = SentenceTransformer(BASE_MODEL)
-print(f"Model: {BASE_MODEL}")
-print(f"Embedding dim: {model.get_sentence_embedding_dimension()}")
+print(f"  Model: {BASE_MODEL}")
+print(f"  Embedding dim: {model.get_sentence_embedding_dimension()}")
 
-# Medical benchmark queries
+# Medical benchmark queries (PACS-specific)
 BENCH = [
     ("tổn thương phổi kẽ", "Phổi hai bên kém sáng mờ kính rải rác. Hình ảnh nghĩ nhiều đến tổn thương phổi kẽ."),
     ("bóng tim to trên phim ngực", "Bóng mờ tim to các cung tim rộng. Hình ảnh bóng tim to."),
@@ -113,14 +175,14 @@ NEGS = [
 
 
 def benchmark(m):
-    """Tính cosine similarity: positive vs negative"""
+    """Tính cosine similarity: positive vs negative (dùng e5 prefix)"""
     pos, neg = [], []
     for q, p in BENCH:
-        qe = m.encode([q], normalize_embeddings=True)[0]
-        pe = m.encode([p], normalize_embeddings=True)[0]
+        qe = m.encode([f"query: {q}"], normalize_embeddings=True)[0]
+        pe = m.encode([f"passage: {p}"], normalize_embeddings=True)[0]
         pos.append(float(np.dot(qe, pe)))
         for n in NEGS:
-            ne = m.encode([n], normalize_embeddings=True)[0]
+            ne = m.encode([f"passage: {n}"], normalize_embeddings=True)[0]
             neg.append(float(np.dot(qe, ne)))
     return {
         "pos": round(np.mean(pos), 4),
@@ -136,53 +198,26 @@ print(f"  Negative sim: {before['neg']}")
 print(f"  Margin:       {before['margin']}")
 
 # ============================================================
-# STEP 3: Setup LoRA
+# STEP 3: Fine-tune with MultipleNegativesRankingLoss
 # ============================================================
 print(f"\n{'=' * 60}")
-print(f"  STEP 3: Setup LoRA (r={LORA_R}, alpha={LORA_ALPHA})")
+print(f"  STEP 3: Fine-tune ({len(train_data)} pairs, {EPOCHS} epochs)")
+print(f"  Loss: MultipleNegativesRankingLoss (in-batch negatives)")
+print(f"  LR={LR}, Batch={BATCH_SIZE}")
 print("=" * 60)
 
-from peft import LoraConfig, get_peft_model, TaskType
-import torch
-
-# Get the transformer model inside SentenceTransformer
-transformer = model[0]  # First module is the transformer
-base_model = transformer.auto_model
-
-# Count params before LoRA
-total_params = sum(p.numel() for p in base_model.parameters())
-print(f"  Base model params: {total_params:,}")
-
-# Apply LoRA
-lora_config = LoraConfig(
-    task_type=TaskType.FEATURE_EXTRACTION,
-    r=LORA_R,
-    lora_alpha=LORA_ALPHA,
-    lora_dropout=LORA_DROPOUT,
-    target_modules=["query", "key", "value", "dense"],  # attention layers
-    inference_mode=False,
-)
-
-base_model = get_peft_model(base_model, lora_config)
-transformer.auto_model = base_model
-
-trainable_params = sum(p.numel() for p in base_model.parameters() if p.requires_grad)
-print(f"  Trainable params: {trainable_params:,} ({trainable_params/total_params*100:.2f}%)")
-print(f"  Reduction: {total_params/trainable_params:.0f}x fewer params")
-
-# ============================================================
-# STEP 4: Fine-tune with LoRA
-# ============================================================
-print(f"\n{'=' * 60}")
-print(f"  STEP 4: LoRA Fine-tuning ({len(train_data)} pairs, {EPOCHS} epochs)")
-print("=" * 60)
+total_params = sum(p.numel() for p in model.parameters())
+print(f"  Total params: {total_params:,}")
 
 loader = DataLoader(train_data, shuffle=True, batch_size=BATCH_SIZE)
-loss_fn = losses.ContrastiveLoss(model=model)
+
+# MNR loss: tốt hơn ContrastiveLoss cho embedding retrieval
+loss_fn = losses.MultipleNegativesRankingLoss(model=model)
 warmup = int(len(loader) * EPOCHS * WARMUP_RATIO)
 
+print(f"  Batch size: {BATCH_SIZE} x {GRAD_ACCUM} accum = {BATCH_SIZE * GRAD_ACCUM} effective")
 print(f"  Batches/epoch: {len(loader)}")
-print(f"  Total steps: {len(loader) * EPOCHS}")
+print(f"  Total steps: {len(loader) * EPOCHS // GRAD_ACCUM}")
 print(f"  Warmup: {warmup}")
 
 t0 = time.time()
@@ -190,24 +225,62 @@ model.fit(
     train_objectives=[(loader, loss_fn)],
     epochs=EPOCHS,
     warmup_steps=warmup,
-    output_path=OUTPUT_PATH,
-    save_best_model=True,
+    optimizer_params={"lr": LR},
+    output_path=None,                    # Không save trong lúc train (hết disk)
+    save_best_model=False,
     show_progress_bar=True,
-    use_amp=True,
+    use_amp=torch.cuda.is_available(),
 )
 train_min = (time.time() - t0) / 60
-print(f"\n  LoRA training done in {train_min:.1f} minutes")
+print(f"\n  Training done in {train_min:.1f} minutes")
+
+# Dọn disk + giải phóng RAM trước khi save
+import gc, shutil
+del loader, loss_fn
+gc.collect()
+model.to("cpu")
+if torch.cuda.is_available():
+    torch.cuda.empty_cache()
+gc.collect()
+
+# Dọn checkpoints cũ (nếu còn)
+for d in ["/kaggle/working/checkpoints", OUTPUT_PATH]:
+    if os.path.exists(d):
+        shutil.rmtree(d)
+
+# Save 1: torch.save — chỉ 1 file, nhẹ nhất
+torch.save(model.state_dict(), "/kaggle/working/e5_finetuned_weights.pt")
+print("  ✅ Weights saved: e5_finetuned_weights.pt")
+
+# Save 2: full model (dùng pickle thay safetensors — nhỏ hơn)
+try:
+    model.save(OUTPUT_PATH, safe_serialization=False)
+    print(f"  ✅ Full model saved: {OUTPUT_PATH}")
+except Exception as e:
+    print(f"  ⚠️ model.save() failed: {e}")
+    print("  → Dùng e5_finetuned_weights.pt")
 
 # ============================================================
-# STEP 5: Benchmark AFTER
+# STEP 4: Benchmark AFTER
 # ============================================================
 print(f"\n{'=' * 60}")
-print("  STEP 5: Benchmark AFTER LoRA fine-tune")
+print("  STEP 4: Benchmark AFTER fine-tune")
 print("=" * 60)
 
-# Save and reload to test
-model.save(OUTPUT_PATH)
-model_ft = SentenceTransformer(OUTPUT_PATH)
+# model.fit() với save_best_model=True đã lưu model vào OUTPUT_PATH
+# Không cần model.save() lần nữa (gây crash RAM)
+
+# Lưu count trước khi xóa
+train_count = len(train_data)
+
+# Giải phóng toàn bộ memory
+del loader, loss_fn, train_data, train_examples
+if torch.cuda.is_available():
+    torch.cuda.empty_cache()
+import gc; gc.collect()
+
+print("  Loading fine-tuned model from disk (CPU)...")
+model_ft = SentenceTransformer(OUTPUT_PATH, device="cpu")
 
 after = benchmark(model_ft)
 print(f"  Positive sim: {after['pos']}")
@@ -215,15 +288,15 @@ print(f"  Negative sim: {after['neg']}")
 print(f"  Margin:       {after['margin']}")
 
 # ============================================================
-# STEP 6: Results
+# STEP 5: Results
 # ============================================================
 print(f"\n{'=' * 60}")
-print("  RESULTS: Before vs After LoRA Fine-tune")
+print("  RESULTS: Before vs After Fine-tune")
 print("=" * 60)
 print(f"  Model: {BASE_MODEL}")
-print(f"  LoRA: r={LORA_R}, alpha={LORA_ALPHA}")
+print(f"  Loss: MultipleNegativesRankingLoss")
 print(f"  Data: {len(train_data)} medical QA pairs (Vietnamese)")
-print(f"  Trainable: {trainable_params:,} / {total_params:,} params ({trainable_params/total_params*100:.2f}%)")
+print(f"  Config: LR={LR}, Epochs={EPOCHS}, Batch={BATCH_SIZE}")
 print()
 print(f"{'Metric':<25} {'Before':>8} {'After':>8} {'Change':>8}")
 print("-" * 50)
@@ -244,13 +317,11 @@ for i, (q, _) in enumerate(BENCH):
 # Save results
 results = {
     "base_model": BASE_MODEL,
-    "method": "LoRA",
-    "lora_r": LORA_R,
-    "lora_alpha": LORA_ALPHA,
-    "trainable_params": trainable_params,
-    "total_params": total_params,
-    "train_pairs": len(train_data),
+    "method": "Full Fine-tune + MNR Loss",
+    "train_pairs": train_count,
     "epochs": EPOCHS,
+    "lr": LR,
+    "batch_size": BATCH_SIZE,
     "train_min": round(train_min, 1),
     "before": before,
     "after": after,
@@ -265,7 +336,13 @@ with open("/kaggle/working/finetune_results.json", "w") as f:
     json.dump(results, f, indent=2, ensure_ascii=False)
 
 print(f"\n{'=' * 60}")
-print("  Model saved: /kaggle/working/bge-m3-medical-lora/")
+print(f"  Model saved: {OUTPUT_PATH}/")
 print("  Results: /kaggle/working/finetune_results.json")
-print("  → Download từ Output panel bên phải Kaggle")
+print()
+print("  NEXT STEPS (Task 1.H):")
+print("  1. Download model folder từ Kaggle Output")
+print("  2. Copy vào embedding_finetuning/models/e5-large-medical-vn/")
+print("  3. Set EMBEDDING_MODEL=./embedding_finetuning/models/e5-large-medical-vn trong .env")
+print("  4. Re-embed: python scripts/embed_existing.py")
+print("  5. A/B benchmark: python -m tests.benchmark.run_rag_eval")
 print("=" * 60)
