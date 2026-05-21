@@ -2,15 +2,21 @@
 core/rag_engine.py — RAG Search Engine cho PACS++
 UC12: Keyword search (ILIKE)
 UC13: Dense search (pgvector cosine)
-UC14: Hybrid search (Dense + BM25 + RRF)
+UC14: Hybrid search (Dense + BM25 + RRF + Task 2.6/2.7/2.8 pipeline)
 
 Pattern adapted from 6803_rag/core/rag/hybrid_retriever.py
+
+v2 pipeline (hybrid_search):
+  parse_filters → [rewrite] → retrieve (dense+sparse) → RRF
+  → metadata post-filter → [rerank] → top_k
 """
 
 import logging
 import re
-import numpy as np
+from datetime import date as _date_t, datetime as _datetime_t
 from typing import List, Dict, Optional
+
+import numpy as np
 
 from core.embeddings import EmbeddingModel, tokenize_vietnamese, BM25_AVAILABLE
 from database.connection import get_connection, release_connection
@@ -195,28 +201,53 @@ def _load_all_reports() -> List[Dict]:
         release_connection(conn)
 
 
-# BM25 cache (rebuild khi cần)
-_bm25_cache = {"bm25": None, "reports": None, "count": 0}
+# BM25 cache (rebuild khi corpus đổi)
+_bm25_cache = {"bm25": None, "reports": None, "fingerprint": None}
+
+
+def _bm25_corpus_fingerprint():
+    """Fingerprint = (count, max(updated_at)). Nhanh hơn full table scan."""
+    conn = get_connection()
+    cursor = conn.cursor()
+    try:
+        cursor.execute("""
+            SELECT COUNT(*), COALESCE(MAX(updated_at), 'epoch')::text
+            FROM diagnostic_reports
+        """)
+        row = cursor.fetchone()
+        return (row[0], row[1]) if row else (0, "epoch")
+    except Exception:
+        # Fallback nếu cột updated_at chưa có
+        cursor.execute("SELECT COUNT(*) FROM diagnostic_reports")
+        row = cursor.fetchone()
+        return (row[0] if row else 0, "unknown")
+    finally:
+        cursor.close()
+        release_connection(conn)
 
 
 def _get_bm25():
-    """Get or build BM25 index. Cache in memory."""
+    """Get or build BM25 index. Cache by (count, max(updated_at)) fingerprint."""
     global _bm25_cache
 
     if not BM25_AVAILABLE:
         return None, []
 
-    reports = _load_all_reports()
+    fp = _bm25_corpus_fingerprint()
 
-    # Rebuild if report count changed
-    if _bm25_cache["count"] != len(reports):
-        logger.info(f"[BM25] Building index for {len(reports)} reports...")
-        texts = [f"{r.get('findings', '')} {r.get('conclusion', '')}" for r in reports]
-        tokenized = [tokenize_vietnamese(t) for t in texts]
-        _bm25_cache["bm25"] = BM25Okapi(tokenized)
-        _bm25_cache["reports"] = reports
-        _bm25_cache["count"] = len(reports)
-        logger.info(f"[BM25] Index built OK")
+    # Fingerprint khớp → return cached, KHÔNG gọi _load_all_reports()
+    if _bm25_cache["fingerprint"] == fp and _bm25_cache["bm25"] is not None:
+        return _bm25_cache["bm25"], _bm25_cache["reports"]
+
+    # Fingerprint lệch → rebuild
+    logger.info(f"[BM25] fingerprint {_bm25_cache['fingerprint']}→{fp} rebuild")
+    reports = _load_all_reports()
+    texts = [f"{r.get('findings', '')} {r.get('conclusion', '')}" for r in reports]
+    tokenized = [tokenize_vietnamese(t) for t in texts]
+    _bm25_cache["bm25"] = BM25Okapi(tokenized)
+    _bm25_cache["reports"] = reports
+    _bm25_cache["fingerprint"] = fp
+    logger.info(f"[BM25] Index built OK ({len(reports)} reports)")
 
     return _bm25_cache["bm25"], _bm25_cache["reports"]
 
@@ -253,28 +284,97 @@ def sparse_search(query: str, top_k: int = 10) -> List[Dict]:
     return results
 
 
+def _normalize_study_date(value) -> Optional[_date_t]:
+    """Convert study_date field (str|date|datetime|None) → date or None."""
+    if value is None:
+        return None
+    if isinstance(value, _datetime_t):
+        return value.date()
+    if isinstance(value, _date_t):
+        return value
+    if isinstance(value, str):
+        try:
+            return _datetime_t.fromisoformat(value).date()
+        except ValueError:
+            try:
+                return _datetime_t.strptime(value, "%Y-%m-%d").date()
+            except ValueError:
+                return None
+    return None
+
+
+def _apply_metadata_filters(results: List[Dict], filters) -> List[Dict]:
+    """Post-filter results by metadata (modality, date, status).
+
+    Anatomy is NOT filtered hard — used for rerank hints only.
+    """
+    if filters is None:
+        return results
+
+    filtered = []
+    for r in results:
+        if filters.modality and (r.get("modality") or "").upper() != filters.modality:
+            continue
+        if filters.status and (r.get("status") or "").upper() != filters.status:
+            # study status not always in result dict; skip filter if missing
+            if r.get("status") is not None:
+                continue
+        if filters.date_from or filters.date_to:
+            sd = _normalize_study_date(r.get("study_date"))
+            if sd is None:
+                continue
+            if filters.date_from and sd < filters.date_from:
+                continue
+            if filters.date_to and sd > filters.date_to:
+                continue
+        filtered.append(r)
+    return filtered
+
+
 def hybrid_search(
     query: str,
     top_k: int = 10,
     dense_weight: float = 0.6,
-    sparse_weight: float = 0.4
+    sparse_weight: float = 0.4,
+    filters=None,
 ) -> List[Dict]:
     """
-    Hybrid search: Dense (pgvector) + Sparse (BM25) + RRF fusion.
+    Hybrid search: Dense (pgvector) + Sparse (BM25) + RRF fusion + metadata filter.
     Copy RRF pattern from 6803_rag/core/rag/hybrid_retriever.py
-    
+
     Spec UC14:
         score = dense_weight/(k + rank_dense) + sparse_weight/(k + rank_bm25)
         k = 60 (RRF constant)
+
+    Task 2.6 (metadata filter):
+        If `filters` is None, auto-parse from query via query_parser.parse_filters.
+        Then post-filter results by modality/date/status.
+        Retrieve with margin (top_k*3) so filtering doesn't starve top_k.
     """
     if not query or not query.strip():
         return []
 
+    # Task 2.6: Parse metadata filters (modality/date/status/anatomy)
+    if filters is None:
+        try:
+            from core.query_parser import parse_filters
+            filters = parse_filters(query)
+        except Exception as e:
+            logger.warning(f"[Hybrid] parse_filters failed: {e}")
+            filters = None
+
+    search_text = (filters.remaining_text if (filters and filters.remaining_text) else query) or query
+    has_active_filter = bool(
+        filters and (filters.modality or filters.date_from or filters.date_to or filters.status)
+    )
+    # Retrieve more candidates when filtering to avoid starvation
+    retrieve_k = top_k * 3 if has_active_filter else top_k * 2
+
     # 1. Dense search (pgvector)
-    dense_results = dense_search(query, top_k=top_k * 2)
+    dense_results = dense_search(search_text, top_k=retrieve_k)
 
     # 2. Sparse search (BM25)
-    sparse_results = sparse_search(query, top_k=top_k * 2)
+    sparse_results = sparse_search(search_text, top_k=retrieve_k)
 
     # 3. RRF fusion (from 6803_rag)
     rrf_scores = {}
@@ -332,8 +432,19 @@ def hybrid_search(
     # Re-sort by weighted score
     results.sort(key=lambda x: x["score"], reverse=True)
 
+    # Task 2.6: metadata post-filter
+    pre_filter_count = len(results)
+    if has_active_filter:
+        results = _apply_metadata_filters(results, filters)
+        logger.info(
+            f"[Hybrid] metadata filter: {pre_filter_count} → {len(results)} "
+            f"(modality={filters.modality}, date={filters.date_from}-{filters.date_to}, status={filters.status})"
+        )
+
+    results = results[:top_k]
+
     logger.info(
         f"[Hybrid] query='{query[:30]}' → {len(results)} results (>={MIN_SIMILARITY_THRESHOLD}) "
-        f"(dense={len(dense_results)}, sparse={len(sparse_results)})"
+        f"(dense={len(dense_results)}, sparse={len(sparse_results)}, filtered={has_active_filter})"
     )
     return results
