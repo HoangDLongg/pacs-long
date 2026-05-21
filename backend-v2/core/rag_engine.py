@@ -338,9 +338,12 @@ def hybrid_search(
     sparse_weight: float = 0.4,
     filters=None,
     use_reranker: Optional[bool] = None,
+    use_rewriter: bool = False,
 ) -> List[Dict]:
     """
-    Hybrid search: Dense (pgvector) + Sparse (BM25) + RRF + filter + rerank.
+    Hybrid search: Dense (pgvector) + Sparse (BM25) + RRF + filter + rerank
+    + optional multi-query rewriting.
+
     Copy RRF pattern from 6803_rag/core/rag/hybrid_retriever.py
 
     Spec UC14:
@@ -348,13 +351,17 @@ def hybrid_search(
         k = 60 (RRF constant)
 
     Task 2.6 (metadata filter):
-        If `filters` is None, auto-parse from query via query_parser.parse_filters.
-        Then post-filter results by modality/date/status.
+        If `filters` is None, auto-parse via query_parser.parse_filters.
+        Post-filter results by modality/date/status.
 
     Task 2.7 (cross-encoder rerank):
-        If use_reranker is None → use config.RERANK_ENABLED (default true).
-        Retrieve top_k*4 candidates → rerank → top_k.
-        Fallback to RRF order if reranker model unavailable.
+        use_reranker None → use config.RERANK_ENABLED (default true).
+        Retrieve top_k*4 → rerank → top_k. Fallback to RRF on error.
+
+    Task 2.8 (multi-query rewriting):
+        use_rewriter True → expand via synonyms (free, ~5ms), retrieve for
+        each variant, accumulate RRF across all variants. Docs appearing in
+        multiple variants score higher (consensus boost).
     """
     if not query or not query.strip():
         return []
@@ -383,11 +390,34 @@ def hybrid_search(
     # Retrieve more candidates when filtering OR reranking
     retrieve_k = top_k * 4 if use_reranker else (top_k * 3 if has_active_filter else top_k * 2)
 
-    # 1. Dense search (pgvector)
-    dense_results = dense_search(search_text, top_k=retrieve_k)
+    # Task 2.8: Multi-query rewriting (synonym expansion only — LLM rewrite opt-in elsewhere)
+    queries_to_run = [search_text]
+    if use_rewriter:
+        try:
+            from core.query_rewriter import rewrite
+            variants = rewrite(search_text, use_llm=False)
+            if variants and len(variants) > 1:
+                queries_to_run = variants
+                logger.info(f"[Hybrid] rewrite expanded: {search_text!r} → {variants}")
+        except Exception as e:
+            logger.warning(f"[Hybrid] rewriter failed: {e}")
 
-    # 2. Sparse search (BM25)
-    sparse_results = sparse_search(search_text, top_k=retrieve_k)
+    # 1+2. Retrieve dense + sparse for each variant; dedupe keeping max score
+    dense_by_id: Dict = {}
+    sparse_by_id: Dict = {}
+    for variant in queries_to_run:
+        for d in dense_search(variant, top_k=retrieve_k):
+            d_id = d["report_id"]
+            if d_id not in dense_by_id or d.get("score", 0) > dense_by_id[d_id].get("score", 0):
+                dense_by_id[d_id] = d
+        for s in sparse_search(variant, top_k=retrieve_k):
+            s_id = s["report_id"]
+            if s_id not in sparse_by_id or s.get("score", 0) > sparse_by_id[s_id].get("score", 0):
+                sparse_by_id[s_id] = s
+
+    # Sort by score so rank-based RRF still makes sense (best score = rank 0)
+    dense_results = sorted(dense_by_id.values(), key=lambda x: x.get("score", 0), reverse=True)
+    sparse_results = sorted(sparse_by_id.values(), key=lambda x: x.get("score", 0), reverse=True)
 
     # 3. RRF fusion (from 6803_rag)
     rrf_scores = {}
@@ -468,6 +498,6 @@ def hybrid_search(
     logger.info(
         f"[Hybrid] query='{query[:30]}' → {len(results)} results "
         f"(dense={len(dense_results)}, sparse={len(sparse_results)}, "
-        f"filtered={has_active_filter}, reranked={use_reranker})"
+        f"variants={len(queries_to_run)}, filtered={has_active_filter}, reranked={use_reranker})"
     )
     return results
