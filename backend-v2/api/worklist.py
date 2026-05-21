@@ -26,15 +26,49 @@ def get_worklist(
     date: Optional[str] = Query(None),
     modality: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
+    patient_search: Optional[str] = Query(None, description="Tìm BN theo tên/mã"),
+    page: int = Query(1, ge=1, description="Trang"),
+    page_size: int = Query(50, ge=1, le=200, description="Số ca/trang"),
     current_user: User = Depends(AuthUtils.get_current_user),
 ):
-    """GET /api/worklist — Danh sách ca chụp + filter (Admin/Doctor/Tech)"""
+    """GET /api/worklist — Danh sách ca chụp + filter + pagination + search BN
+
+    Task 3.6: pagination + patient name search.
+    """
     _require_worklist_roles(current_user)
 
     conn = get_connection()
     cursor = conn.cursor(cursor_factory=RealDictCursor)
     try:
-        sql = """
+        base_where = "WHERE 1=1"
+        params = []
+
+        if date:
+            base_where += " AND s.study_date = %s"
+            params.append(date)
+        if modality:
+            base_where += " AND s.modality = %s"
+            params.append(modality)
+        if status:
+            base_where += " AND s.status = %s"
+            params.append(status)
+        if patient_search:
+            base_where += " AND (p.full_name ILIKE %s OR p.patient_id ILIKE %s)"
+            params.extend([f"%{patient_search}%", f"%{patient_search}%"])
+
+        # Count total (for pagination)
+        count_sql = f"""
+            SELECT COUNT(*) AS total
+            FROM studies s
+            JOIN patients p ON s.patient_id = p.id
+            {base_where}
+        """
+        cursor.execute(count_sql, params)
+        total = cursor.fetchone()["total"]
+
+        # Paginated query
+        offset = (page - 1) * page_size
+        data_sql = f"""
             SELECT s.*,
                    p.full_name  AS patient_name,
                    p.patient_id AS patient_code,
@@ -43,25 +77,20 @@ def get_worklist(
             FROM studies s
             JOIN patients p ON s.patient_id = p.id
             LEFT JOIN users u ON s.technician_id = u.id
-            WHERE 1=1
+            {base_where}
+            ORDER BY s.study_date DESC, s.created_at DESC
+            LIMIT %s OFFSET %s
         """
-        params = []
-
-        if date:
-            sql += " AND s.study_date = %s"
-            params.append(date)
-        if modality:
-            sql += " AND s.modality = %s"
-            params.append(modality)
-        if status:
-            sql += " AND s.status = %s"
-            params.append(status)
-
-        sql += " ORDER BY s.study_date DESC, s.created_at DESC"
-
-        cursor.execute(sql, params)
+        cursor.execute(data_sql, params + [page_size, offset])
         studies = cursor.fetchall()
-        return {"studies": [dict(r) for r in studies], "total": len(studies)}
+
+        return {
+            "studies": [dict(r) for r in studies],
+            "total": total,
+            "page": page,
+            "page_size": page_size,
+            "total_pages": (total + page_size - 1) // page_size,
+        }
     finally:
         cursor.close()
         release_connection(conn)

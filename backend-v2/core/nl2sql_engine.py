@@ -1,15 +1,20 @@
 """
-core/nl2sql_engine.py — NL2SQL Engine cho PACS++
-UC15: Hỏi đáp tự nhiên → SQL → kết quả
+core/nl2sql_engine.py — NL2SQL Engine cho PACS++ [DEPRECATED]
 
-Pipeline:
-  Query → Router (STRUCTURED/SEMANTIC) → NL2SQL hoặc RAG → Answer
+DEPRECATED since v2 (security): LLM sinh SQL trên DB y tế = rủi ro.
+Thay bằng UI filter + dashboard (Task 1.C).
+Sẽ xóa sau 2026-08.
 
-Schema context:
-  patients(id, patient_id, full_name, birth_date, gender, phone, address)
-  studies(id, patient_id, study_uid, modality, study_date, description, status, orthanc_id)
-  diagnostic_reports(id, study_id, doctor_id, findings, conclusion, recommendation, report_date)
+Gate: config.NL2SQL_ENABLED (default false).
 """
+
+import warnings
+warnings.warn(
+    "nl2sql_engine is deprecated (security). Use UI filters instead. "
+    "Will be removed after 2026-08.",
+    DeprecationWarning,
+    stacklevel=2,
+)
 
 import re
 import logging
@@ -188,10 +193,11 @@ SQL:"""
     # Try Ollama first (local)
     try:
         import requests
+        import config as _cfg
         resp = requests.post(
-            "http://localhost:11434/api/generate",
-            json={"model": "gemma4:e4b", "prompt": prompt, "stream": False},
-            timeout=60
+            f"{_cfg.OLLAMA_URL}/api/generate",
+            json={"model": _cfg.OLLAMA_SUMMARIZE_MODEL, "prompt": prompt, "stream": False},
+            timeout=_cfg.OLLAMA_TIMEOUT
         )
         if resp.status_code == 200:
             raw_response = resp.json().get("response", "").strip()
