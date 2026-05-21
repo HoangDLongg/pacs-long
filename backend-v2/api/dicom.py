@@ -99,8 +99,8 @@ async def upload_dicom(
         if not cursor.fetchone():
             password_hash = AuthUtils.hash_password(metadata["patient_id"] + "@")
             cursor.execute("""
-                INSERT INTO users (username, password_hash, full_name, role, linked_patient_id)
-                VALUES (%s, %s, %s, 'patient', %s)
+                INSERT INTO users (username, password_hash, full_name, role, linked_patient_id, must_change_password)
+                VALUES (%s, %s, %s, 'patient', %s, TRUE)
             """, (
                 metadata["patient_id"],
                 password_hash,
@@ -233,7 +233,39 @@ def get_wado(
     except JWTError:
         raise HTTPException(status_code=401, detail="Token không hợp lệ hoặc hết hạn")
 
-    # 3. Stream DICOM từ Orthanc — TRUE streaming (không buffer toàn bộ file)
+    # 3. Study ownership check (Task 3.3)
+    # Patient roles can only view DICOM belonging to their own studies.
+    # Bug fix 2026-05-22: previous query ignored objectId entirely → any patient
+    # with ≥1 study could view ANY instance. Now resolve objectId → ParentStudy
+    # via Orthanc, then verify our studies.patient_id == user.linked_patient_id.
+    user_role = payload.get("role", "")
+    if user_role == "patient":
+        user_patient_id = payload.get("linked_patient_id")
+        if not user_patient_id:
+            raise HTTPException(status_code=403, detail="Tài khoản patient chưa link bệnh nhân")
+
+        instance_meta = OrthancClient.get_instance(objectId)
+        if not instance_meta or not instance_meta.get("ParentStudy"):
+            raise HTTPException(status_code=404, detail="Instance không tồn tại")
+        parent_study_orthanc_id = instance_meta["ParentStudy"]
+
+        conn = get_connection()
+        cur = conn.cursor(cursor_factory=RealDictCursor)
+        try:
+            cur.execute("""
+                SELECT s.patient_id
+                FROM studies s
+                WHERE s.orthanc_id = %s
+                LIMIT 1
+            """, (parent_study_orthanc_id,))
+            row = cur.fetchone()
+            if not row or row["patient_id"] != user_patient_id:
+                raise HTTPException(status_code=403, detail="Không có quyền xem ảnh này")
+        finally:
+            cur.close()
+            release_connection(conn)
+
+    # 4. Stream DICOM từ Orthanc — TRUE streaming (không buffer toàn bộ file)
     try:
         orthanc_response = requests.get(
             f"{ORTHANC_URL}/instances/{objectId}/file",

@@ -66,3 +66,21 @@ class OrthancClient:
         )
         response.raise_for_status()
         return response.content
+
+    @classmethod
+    def get_instance(cls, instance_id: str) -> dict | None:
+        """Get instance metadata (includes ParentStudy = Orthanc study ID).
+
+        Returns None on failure (e.g. instance not found, Orthanc down).
+        Used by WADO ownership check to map objectId → parent study.
+        """
+        try:
+            response = requests.get(
+                f"{ORTHANC_URL}/instances/{instance_id}",
+                timeout=10,
+            )
+            response.raise_for_status()
+            return response.json()
+        except Exception as e:
+            print(f"[WARN] Orthanc get_instance({instance_id}) failed: {e}")
+            return None

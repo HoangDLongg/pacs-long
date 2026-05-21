@@ -19,6 +19,8 @@ import SearchPage      from '@/pages/Search/index'
 import MyStudiesPage   from '@/pages/MyStudies/index'
 import AdminPage       from '@/pages/Admin/index'
 import ComparePage     from '@/pages/Compare/index'
+import HelpPage        from '@/pages/Help/index'
+import ChangePasswordPage from '@/pages/ChangePassword/index'
 
 /**
  * ProtectedRoute — redirect /login nếu chưa đăng nhập
@@ -105,6 +107,12 @@ export default function App() {
               </RoleGuard>
             }
           />
+
+          {/* Help — all roles (Task 3.8) — protected so user is known */}
+          <Route path="/help" element={<HelpPage />} />
+
+          {/* Change Password — all roles (Task 3.5) — protected for security */}
+          <Route path="/change-password" element={<ChangePasswordPage />} />
         </Route>
 
         {/* Default — redirect theo role */}
