@@ -57,13 +57,76 @@
 
 ## 2. RAG (Dense / Hybrid)
 
-*Chưa có baseline — Phase 1.2 sẽ tạo `rag_gold.jsonl` (50 câu + relevant report_ids) và đo nDCG@10, P@5.*
+### Baseline 2026-05-22 (Phase 2 wiring done, pre-rerank)
+
+- Gold set: **25 câu** (queries) → **17 câu** có `relevant_report_ids` sau auto-curate
+- Source: [`backend-v2/tests/data/rag_gold_curated.jsonl`](../backend-v2/tests/data/rag_gold_curated.jsonl)
+- Generator: `python -m scripts.annotate_rag_gold --curate --top 10` (BM25 + dense, score≥0.7 + keyword match)
+- Evaluator: `python -m tests.benchmark.run_rag_eval --gold tests/data/rag_gold_curated.jsonl`
+- Config: `RERANK_ENABLED=false` (warm reranker model not yet)
+
+| Metric | Giá trị |
+|--------|---------|
+| Queries with relevant ids | 17/25 (68%) — 8 corpus gaps |
+| **Mean P@5** | **0.68** |
+| **Mean nDCG@10** | **0.96** ⚠️ inflated by circularity (gold seeded from same retriever) |
+| Mean latency | ~210ms/query (cold model warmup excluded) |
+
+**Worst queries (nDCG@10):**
+
+| ID | Query | P@5 | nDCG | First rank |
+|----|-------|-----|------|------------|
+| RAG006 | gãy xương đùi | 0.20 | 0.63 | 2 |
+| RAG007 | hẹp động mạch vành | 0.40 | 0.82 | 1 |
+
+**Corpus gap (auto-curate trả 0 candidates):**
+
+`viêm phổi`, `xuất huyết não`, `di căn xương`, `nodule lung` (EN), `chest pneumonia` (EN),
+`hemorrhage brain` (EN), `lesion liver` (EN), `giãn phế quản`.
+
+→ Cần (a) thêm reports cho domain còn trống, (b) seed query EN→VN synonyms (đã có ở `medical_synonyms.json`),
+(c) human review `rag_gold_curated.jsonl` rồi promote thành `rag_gold.jsonl` chính thức.
+
+### ⚠️ Caveats
+
+- **Circularity bias:** gold set sinh từ `hybrid_search` chính nó → nDCG cao giả tạo. Số thực sẽ thấp hơn sau human review.
+- **Reranker chưa đo:** lần đầu tải `BAAI/bge-reranker-v2-m3` (~2GB). Đo sau khi warm model.
+- **Multi-query rewrite:** không bật ở baseline; A/B test trong Phase 2 follow-up.
+
+### Plan tune
+
+1. Human review `rag_gold_curated.jsonl` → loại false positive → save thành `rag_gold.jsonl`.
+2. Re-run với `RERANK_ENABLED=true` → compare P@5/nDCG delta.
+3. Re-run với `use_rewriter=True` → so latency vs precision trade-off.
+4. Mở rộng corpus cho 8 domain còn trống.
 
 ---
 
 ## 3. NL2SQL
 
-*Chưa benchmark độ chính xác sinh SQL — chỉ có security tests (`test_nl2sql_security.py`). Phase 1+ sẽ thêm execution accuracy.*
+*Đã deprecated trong Option C (Phase 0 finalization). Chỉ giữ security tests
+([`test_nl2sql_security.py`](../backend-v2/tests/test_nl2sql_security.py)) cho regression.
+Thay thế bằng UI filter + `api/stats.py` hardcoded SQL.*
+
+---
+
+## 4. Refusal logic (Task 2.4)
+
+### Baseline 2026-05-22
+
+- Gold set: **30 câu** ([`backend-v2/tests/data/refusal_gold.jsonl`](../backend-v2/tests/data/refusal_gold.jsonl))
+- Evaluator: `python -m tests.benchmark.run_faithfulness_eval`
+
+| Category | Accuracy | Count |
+|----------|----------|-------|
+| diagnosis | 100% | 5/5 |
+| treatment | 100% | 6/6 |
+| prognosis | 100% | 3/3 |
+| guidance | 100% | 3/3 |
+| search (no-refuse) | 100% | 13/13 |
+| **Overall** | **100%** | **30/30** |
+
+False positive rate trên search queries = **0%**. CI: regression test cần ≥95%.
 
 ---
 
@@ -71,4 +134,8 @@
 
 | Date | Metric | Trước | Sau | Commit |
 |------|--------|-------|-----|--------|
-| 2026-05-19 | Router accuracy | — | 82.4% | baseline |
+| 2026-05-19 | Router accuracy (4-intent) | — | 82.4% | baseline |
+| 2026-05-22 | Router accuracy (2-intent, sau Option C) | 82.4% | 98.6% | (user commit) |
+| 2026-05-22 | RAG P@5 (curated, 17 cases) | — | 0.68 | annotate script |
+| 2026-05-22 | RAG nDCG@10 (curated, biased) | — | 0.96 | annotate script |
+| 2026-05-22 | Refusal accuracy | — | 100% | refusal_gold |
