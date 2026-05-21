@@ -117,6 +117,69 @@ def eval_grounding_score(answer: str, context: str) -> float:
     return result["grounding_score"]
 
 
+# ============================================================
+# Faithfulness gold (Task 2.5): expected/forbidden keywords
+# ============================================================
+
+def load_faithfulness_gold() -> list:
+    """Load faithfulness gold set (query + expected/forbidden keywords)."""
+    path = Path(__file__).parent.parent / "data" / "faithfulness_gold.jsonl"
+    cases = []
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if line:
+                    cases.append(json.loads(line))
+    except FileNotFoundError:
+        logger.warning(f"[Eval] faithfulness_gold.jsonl not found at {path}")
+    return cases
+
+
+def eval_answer_faithfulness(answer: str, expected: list, forbidden: list) -> dict:
+    """Score 1 answer against expected/forbidden keyword lists.
+
+    - coverage: % expected keywords present (higher = better)
+    - leak: count of forbidden keywords present (lower = better, ideally 0)
+    """
+    a = (answer or "").lower()
+    hit_exp = [kw for kw in (expected or []) if kw.lower() in a]
+    hit_forbid = [kw for kw in (forbidden or []) if kw.lower() in a]
+    coverage = len(hit_exp) / len(expected) if expected else 0.0
+    return {
+        "coverage": round(coverage, 4),
+        "expected_hit": hit_exp,
+        "forbidden_hit": hit_forbid,
+        "leaked": len(hit_forbid) > 0,
+    }
+
+
+def eval_faithfulness_offline(cases: list = None) -> dict:
+    """Self-check of gold set sanity (no LLM/DB call).
+
+    Verifies:
+    - Each case has non-empty query, expected, forbidden lists.
+    - No overlap between expected and forbidden keywords.
+
+    Real faithfulness eval (with LLM call) requires DB + Ollama and is run
+    via test_faithfulness integration test (skipped in CI).
+    """
+    cases = cases if cases is not None else load_faithfulness_gold()
+    issues = []
+    for c in cases:
+        cid = c.get("id", "?")
+        if not c.get("query"):
+            issues.append(f"[{cid}] empty query")
+        if not c.get("expected_keywords"):
+            issues.append(f"[{cid}] no expected_keywords")
+        if not c.get("forbidden_keywords"):
+            issues.append(f"[{cid}] no forbidden_keywords")
+        overlap = set(c.get("expected_keywords", [])) & set(c.get("forbidden_keywords", []))
+        if overlap:
+            issues.append(f"[{cid}] expected ∩ forbidden = {overlap}")
+    return {"total": len(cases), "issues": issues, "valid": len(issues) == 0}
+
+
 def format_faithfulness_report(refusal_stats: dict) -> str:
     lines = [
         "=" * 60,
@@ -153,3 +216,16 @@ if __name__ == "__main__":
 
     refusal_stats = eval_refusal()
     print(format_faithfulness_report(refusal_stats))
+
+    # Sanity check faithfulness gold (no LLM/DB needed)
+    sanity = eval_faithfulness_offline()
+    print()
+    print("--- Faithfulness gold sanity ---")
+    print(f"Total cases: {sanity['total']}")
+    if sanity["valid"]:
+        print("Gold set OK — ready for full LLM eval when DB + Ollama available.")
+    else:
+        print("Issues found:")
+        for i in sanity["issues"]:
+            print(f"  {i}")
+    print("=" * 60)
