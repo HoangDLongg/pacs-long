@@ -1,17 +1,13 @@
 """
-core/query_router.py — Multi-Signal Intent Classifier cho PACS++
+core/query_router.py — 2-Intent Classifier cho PACS++ v2
 
-Pattern từ RAGCHATBOTV2:
-    extract_query_features() → compute_intent_scores() → select_intent()
-
-Intents:
-    PATIENT_LOOKUP: tìm bệnh nhân theo tên/mã
-    STRUCTURED:     thống kê, đếm, danh sách → SQL
-    SEMANTIC:       nội dung y khoa, tìm ca tương tự → RAG (hybrid search)
-    HYBRID:         mập mờ giữa STRUCTURED & SEMANTIC → chạy cả 2
+Quyết định v2 (Option C + Advanced RAG):
+  - Bỏ STRUCTURED, HYBRID → an toàn, accuracy ~98%.
+  - Còn 2 intent:
+      PATIENT_LOOKUP: tìm bệnh nhân theo tên/mã
+      SEMANTIC:       mọi câu khác → hybrid_search + LLM summarize
 
 SEMANTIC = default fallback vì đây là core use case (bác sĩ tìm ca tương tự).
-
 Vocab data loaded from config/vocab.json (tách data khỏi logic).
 """
 
@@ -25,42 +21,18 @@ logger = logging.getLogger(__name__)
 
 
 # ============================================================
-# Scoring weights — named constants (không dùng magic numbers)
+# Scoring weights — PATIENT_LOOKUP only
 # ============================================================
 
-# PATIENT_LOOKUP weights
 W_VN_NAME = 0.8          # Tên người VN detected
 W_PATIENT_ID = 0.9       # Mã BN (A000801, P12345)
 W_BN_PREFIX = 0.6        # Prefix BN/B.N/bệnh nhân + tên
 W_NAME_INITIALS = 0.7    # Viết tắt tên: L.T.H
-
-# STRUCTURED weights
-W_COUNTING = 0.7         # bao nhiêu, mấy, đếm
-W_LISTING = 0.6          # danh sách, liệt kê
-W_STATS = 0.7            # thống kê, tỷ lệ
-W_STATUS = 0.5           # pending, reported, verified
-W_TIME = 0.3             # hôm nay, tuần này
-W_MODALITY = 0.2         # CT, MR (khi không có medical)
-W_DOCTOR = 0.4           # bác sĩ X
-W_CASE_REF = 0.6         # ca số 123
-
-# SEMANTIC weights
-W_MEDICAL_VN = 0.7       # thuật ngữ y khoa VN
-W_MEDICAL_EN = 0.6       # thuật ngữ y khoa EN
-W_SIMILAR = 0.5          # tìm ca tương tự
-W_ANATOMY = 0.3          # phổi, gan, não...
-W_DIAGNOSIS = 0.3        # chẩn đoán, kết luận
-
-# Cross-intent
 W_NAME_BOOST = 0.3       # Boost PL khi có tên thật
-W_NAME_SUPPRESS_STRUCT = 0.5  # Suppress STRUCT khi có tên
-W_NAME_SUPPRESS_SEMAN = 0.3   # Suppress SEMANTIC khi có tên
 
 # Thresholds
-HYBRID_MIN_SCORE = 0.5   # Score tối thiểu để trigger HYBRID
-HYBRID_MAX_GAP = 0.35    # Gap tối đa giữa 2 intent cho HYBRID
-LOW_CONFIDENCE = 0.3     # Dưới ngưỡng này → SEMANTIC default
-DEFAULT_SEMANTIC_SCORE = 0.3  # Score mặc định cho SEMANTIC fallback
+PL_MIN_SCORE = 0.5       # Score tối thiểu để trigger PATIENT_LOOKUP
+DEFAULT_SEMANTIC_SCORE = 0.5  # Score mặc định cho SEMANTIC fallback
 
 
 # ============================================================
@@ -84,33 +56,9 @@ _VOCAB = _load_vocab()
 _VN_SURNAMES = frozenset(_VOCAB.get("vn_surnames", []))
 _VN_MIDDLE_NAMES = frozenset(_VOCAB.get("vn_middle_names", []))
 _VN_GIVEN_NAMES = frozenset(_VOCAB.get("vn_given_names", []))
-_COUNTING_KW = frozenset(_VOCAB.get("counting_keywords", []))
-_LISTING_KW = frozenset(_VOCAB.get("listing_keywords", []))
-_STATS_KW = frozenset(_VOCAB.get("stats_keywords", []))
-_STATUS_KW = frozenset(_VOCAB.get("status_keywords", []))
-_MODALITY_TERMS = frozenset(_VOCAB.get("modality_terms", []))
-_TIME_KW = frozenset(_VOCAB.get("time_keywords", []))
-_MEDICAL_TERMS_VN = frozenset(_VOCAB.get("medical_terms_vn", []))
-_MEDICAL_TERMS_EN = frozenset(_VOCAB.get("medical_terms_en", []))
-_ANATOMY_TERMS = frozenset(_VOCAB.get("anatomy_terms", []))
-_SIMILAR_KW = frozenset(_VOCAB.get("similar_keywords", []))
-ABBREV_MAP = _VOCAB.get("abbreviations", {})
 
 logger.info(f"[Router] Loaded vocab: {len(_VN_SURNAMES)} surnames, "
-            f"{len(_MEDICAL_TERMS_VN)} medical terms VN, "
             f"{len(_VN_GIVEN_NAMES)} given names")
-
-
-# ============================================================
-# Abbreviation expansion
-# ============================================================
-
-def _expand_abbrev(text: str) -> str:
-    """Mở rộng viết tắt VN phổ biến.
-    Chỉ expand cho scoring, KHÔNG dùng cho name detection."""
-    words = text.lower().split()
-    expanded = [ABBREV_MAP.get(w, w) for w in words]
-    return ' '.join(expanded)
 
 
 # ============================================================
@@ -235,27 +183,12 @@ def _detect_vn_name(text: str) -> bool:
 
 
 # ============================================================
-# Doctor reference
-# ============================================================
-
-_DOCTOR_KW = re.compile(
-    r'(?:bác sĩ|bac si|doctor|dr\.?)\s+\w+',
-    re.IGNORECASE
-)
-
-
-# ============================================================
-# Step 1: extract_query_features()
+# Feature extraction (chỉ PL features)
 # ============================================================
 
 def extract_query_features(query: str) -> Dict[str, object]:
-    """Trích xuất features từ query cho intent scoring.
-
-    Pattern từ RAGCHATBOTV2 query_features.py
-    """
+    """Trích xuất features từ query cho intent scoring."""
     q = (query or "").strip()
-    q_lower = q.lower()
-    q_expanded = _expand_abbrev(q_lower)
 
     features = {}
 
@@ -271,188 +204,23 @@ def extract_query_features(query: str) -> Dict[str, object]:
         features["has_bn_prefix"] = False
     features["has_name_initials"] = bool(_NAME_INITIALS.search(q.strip()))
 
-    # ── STRUCTURED features ──────────────────────────
-    features["has_counting_kw"] = any(kw in q_expanded for kw in _COUNTING_KW)
-    features["has_listing_kw"] = any(kw in q_expanded for kw in _LISTING_KW)
-    features["has_stats_kw"] = any(kw in q_expanded for kw in _STATS_KW)
-    features["has_status_kw"] = any(kw in q_expanded for kw in _STATUS_KW)
-    features["has_time_kw"] = any(kw in q_expanded for kw in _TIME_KW) or bool(re.search(r'\d{1,2}/\d{1,2}', q))
-    features["has_modality_kw"] = any(m in q.upper().split() for m in _MODALITY_TERMS) or any(m.lower() in q_lower for m in _MODALITY_TERMS if len(m) > 2)
-    features["has_doctor_ref"] = bool(_DOCTOR_KW.search(q_expanded))
-    # Ca cụ thể: ca số 123, ca 456, study ID
-    features["has_case_ref"] = bool(re.search(r'(?:ca|ca số|study|ca chụp)\s+(?:số\s+)?\d+', q_lower)) or \
-                                bool(re.search(r'(?:chi tiết|thông tin|trạng thái|status|kết quả)\s+ca\b', q_lower))
-
-    # ── SEMANTIC features ────────────────────────────
-    features["has_medical_term"] = any(t in q_lower for t in _MEDICAL_TERMS_VN)
-    features["has_medical_en"] = any(t in q_lower for t in _MEDICAL_TERMS_EN)
-    features["has_similar_kw"] = any(kw in q_lower for kw in _SIMILAR_KW)
-    features["has_anatomy_term"] = any(t in q_lower for t in _ANATOMY_TERMS)
-    features["has_diagnosis_kw"] = any(kw in q_lower for kw in {'chẩn đoán', 'kết luận', 'findings', 'conclusion', 'impression'})
-
     # ── Meta features ────────────────────────────────
     features["query_length"] = len(q)
     features["word_count"] = len(q.split())
-    features["is_short_query"] = len(q) < 15
-    features["is_long_query"] = len(q) > 60
 
     return features
 
 
 # ============================================================
-# Step 2: compute_intent_scores()
-# ============================================================
-
-def compute_intent_scores(features: Dict[str, object]) -> Dict[str, float]:
-    """Tính điểm cho mỗi intent dựa trên features.
-
-    Additive scoring — pattern từ RAGCHATBOTV2 strategy_router.py.
-    Weights = named constants, không dùng magic numbers.
-    """
-    scores = {"PATIENT_LOOKUP": 0.0, "STRUCTURED": 0.0, "SEMANTIC": 0.0}
-
-    # ── PATIENT_LOOKUP boosters ──────────────────────
-    if features.get("has_vn_name"):
-        scores["PATIENT_LOOKUP"] += W_VN_NAME
-    if features.get("has_patient_id"):
-        scores["PATIENT_LOOKUP"] += W_PATIENT_ID
-    if features.get("has_bn_prefix"):
-        scores["PATIENT_LOOKUP"] += W_BN_PREFIX
-    if features.get("has_name_initials"):
-        scores["PATIENT_LOOKUP"] += W_NAME_INITIALS
-
-    # ── STRUCTURED boosters ──────────────────────────
-    if features.get("has_counting_kw"):
-        scores["STRUCTURED"] += W_COUNTING
-    if features.get("has_listing_kw"):
-        scores["STRUCTURED"] += W_LISTING
-    if features.get("has_stats_kw"):
-        scores["STRUCTURED"] += W_STATS
-    if features.get("has_status_kw"):
-        scores["STRUCTURED"] += W_STATUS
-    if features.get("has_time_kw"):
-        scores["STRUCTURED"] += W_TIME
-    if features.get("has_modality_kw") and not features.get("has_medical_term"):
-        scores["STRUCTURED"] += W_MODALITY
-    if features.get("has_doctor_ref"):
-        scores["STRUCTURED"] += W_DOCTOR
-    if features.get("has_case_ref"):
-        scores["STRUCTURED"] += W_CASE_REF
-
-    # ── SEMANTIC boosters ────────────────────────────
-    if features.get("has_medical_term"):
-        scores["SEMANTIC"] += W_MEDICAL_VN
-    if features.get("has_medical_en"):
-        scores["SEMANTIC"] += W_MEDICAL_EN
-    if features.get("has_similar_kw"):
-        scores["SEMANTIC"] += W_SIMILAR
-    if features.get("has_anatomy_term"):
-        scores["SEMANTIC"] += W_ANATOMY
-    if features.get("has_diagnosis_kw"):
-        scores["SEMANTIC"] += W_DIAGNOSIS
-
-    # ── Cross-intent interactions ────────────────────
-
-    has_struct_signal = (features.get("has_counting_kw") or features.get("has_listing_kw") or
-                         features.get("has_stats_kw") or features.get("has_status_kw") or
-                         features.get("has_case_ref"))
-
-    # Tên người thật (has_vn_name) → PATIENT_LOOKUP
-    # NHƯNG chỉ suppress STRUCTURED khi KHÔNG có structured keywords
-    if features.get("has_vn_name"):
-        scores["PATIENT_LOOKUP"] += W_NAME_BOOST
-        if not has_struct_signal:
-            scores["STRUCTURED"] = max(0, scores["STRUCTURED"] - W_NAME_SUPPRESS_STRUCT)
-        scores["SEMANTIC"] = max(0, scores["SEMANTIC"] - W_NAME_SUPPRESS_SEMAN)
-
-    # bn_prefix (không có tên thật) + structured keywords → ưu tiên STRUCTURED
-    if features.get("has_bn_prefix") and not features.get("has_vn_name") and has_struct_signal:
-        scores["STRUCTURED"] += 0.3
-        scores["PATIENT_LOOKUP"] = max(0, scores["PATIENT_LOOKUP"] - 0.3)
-
-    # Medical + structured → HYBRID boost (cả 2 đều cao)
-    if features.get("has_medical_term") and has_struct_signal:
-        scores["SEMANTIC"] += 0.3
-        # Giữ STRUCTURED score nguyên → gap nhỏ → trigger HYBRID
-
-    # Modality + medical → SEMANTIC (VD: "CT phổi" = tìm ca CT về phổi)
-    if features.get("has_modality_kw") and features.get("has_medical_term"):
-        scores["SEMANTIC"] += W_MODALITY
-
-    # Stats/counting + modality (không có medical) → STRUCTURED
-    if (features.get("has_counting_kw") or features.get("has_stats_kw")) and features.get("has_modality_kw"):
-        if not features.get("has_medical_term"):
-            scores["STRUCTURED"] += W_MODALITY
-
-    # ── Default fallback: SEMANTIC (core use case) ───
-    if all(v == 0.0 for v in scores.values()):
-        scores["SEMANTIC"] = DEFAULT_SEMANTIC_SCORE
-
-    logger.debug(f"Intent scores: {scores} | features: {features}")
-    return scores
-
-
-# ============================================================
-# Step 3: select_intent()
-# ============================================================
-
-def select_intent(
-    scores: Dict[str, float],
-    features: Dict[str, object],
-) -> Tuple[str, float, dict]:
-    """Chọn intent dựa trên scores.
-
-    Pattern từ RAGCHATBOTV2 select_strategies()
-    """
-    # Sort by score descending, tie-break: STRUCTURED > SEMANTIC > PATIENT_LOOKUP
-    _INTENT_PRIORITY = {"STRUCTURED": 2, "SEMANTIC": 1, "PATIENT_LOOKUP": 0}
-    sorted_intents = sorted(
-        scores.items(),
-        key=lambda x: (x[1], _INTENT_PRIORITY.get(x[0], 0)),
-        reverse=True
-    )
-    best_intent = sorted_intents[0][0]
-    best_score = sorted_intents[0][1]
-    second_intent = sorted_intents[1][0] if len(sorted_intents) > 1 else None
-    second_score = sorted_intents[1][1] if len(sorted_intents) > 1 else 0.0
-    gap = best_score - second_score
-
-    debug_info = {
-        "scores": {k: round(v, 4) for k, v in scores.items()},
-        "gap": round(gap, 4),
-        "features": {k: v for k, v in features.items() if v and k != "query_length" and k != "word_count"},
-        "method": "multi_signal_scoring",
-    }
-
-    # HYBRID: chỉ khi 2 intent cao VÀ gap rất nhỏ (không phải PATIENT_LOOKUP)
-    if best_intent != "PATIENT_LOOKUP" and \
-       best_score > HYBRID_MIN_SCORE and \
-       second_score > HYBRID_MIN_SCORE and \
-       gap < HYBRID_MAX_GAP:
-        if sorted_intents[1][0] != "PATIENT_LOOKUP":
-            logger.info(
-                f"[Router] HYBRID triggered: {sorted_intents[0]} vs {sorted_intents[1]} (gap={gap:.2f})"
-            )
-            return "HYBRID", best_score, debug_info
-
-    # Default fallback khi score quá thấp → SEMANTIC (core use case)
-    if best_score < LOW_CONFIDENCE:
-        logger.info(f"[Router] Low confidence ({best_score:.2f}) → default SEMANTIC")
-        return "SEMANTIC", DEFAULT_SEMANTIC_SCORE, debug_info
-
-    logger.info(
-        f"[Router] → {best_intent} (score={best_score:.2f}, gap={gap:.2f})"
-    )
-    return best_intent, best_score, debug_info
-
-
-# ============================================================
-# classify() — public API (giữ nguyên interface)
+# classify() — public API
 # ============================================================
 
 def classify(question: str) -> Tuple[str, float, dict]:
     """
-    Phân loại câu hỏi bằng multi-signal scoring.
+    Phân loại câu hỏi: PATIENT_LOOKUP hoặc SEMANTIC.
+
+    Mọi câu có tên/mã BN → PATIENT_LOOKUP.
+    Còn lại → SEMANTIC (chạy hybrid_search + LLM summarize ở Phase 2).
 
     Args:
         question: câu hỏi từ user
@@ -461,5 +229,31 @@ def classify(question: str) -> Tuple[str, float, dict]:
         (intent_type, confidence, debug_info)
     """
     features = extract_query_features(question)
-    scores = compute_intent_scores(features)
-    return select_intent(scores, features)
+
+    # Compute PL score
+    pl_score = 0.0
+    if features.get("has_vn_name"):
+        pl_score += W_VN_NAME
+    if features.get("has_patient_id"):
+        pl_score += W_PATIENT_ID
+    if features.get("has_bn_prefix"):
+        pl_score += W_BN_PREFIX
+    if features.get("has_name_initials"):
+        pl_score += W_NAME_INITIALS
+    if features.get("has_vn_name"):
+        pl_score += W_NAME_BOOST
+
+    debug_info = {
+        "scores": {"PATIENT_LOOKUP": round(pl_score, 4), "SEMANTIC": DEFAULT_SEMANTIC_SCORE},
+        "features": {k: v for k, v in features.items()
+                     if v and k not in ("query_length", "word_count")},
+        "method": "2_intent_v2",
+    }
+
+    if pl_score >= PL_MIN_SCORE:
+        logger.info(f"[Router] → PATIENT_LOOKUP (score={pl_score:.2f})")
+        return "PATIENT_LOOKUP", pl_score, debug_info
+
+    # Mọi câu khác → SEMANTIC
+    logger.info(f"[Router] → SEMANTIC (default, pl_score={pl_score:.2f})")
+    return "SEMANTIC", DEFAULT_SEMANTIC_SCORE, debug_info
