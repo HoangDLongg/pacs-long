@@ -2,6 +2,8 @@
 core/audit_logger.py — Audit Logging cho PACS++
 Ghi lại ai làm gì, lúc nào, trên endpoint nào.
 Lưu vào file logs/audit.log (JSON Lines format).
+
+Task 3.4: Mở rộng audit log cho RAG, DICOM, report actions.
 """
 import os
 import json
@@ -60,17 +62,31 @@ def log_action(
     audit_logger.info(json.dumps(entry, ensure_ascii=False))
 
 
-# Các action constants
+# Các action constants — Task 3.4: mở rộng đầy đủ
 class AuditAction:
+    # Auth
     LOGIN = "LOGIN"
     LOGIN_FAILED = "LOGIN_FAILED"
     LOGOUT = "LOGOUT"
+    PASSWORD_CHANGE = "PASSWORD_CHANGE"
+
+    # DICOM
     UPLOAD_DICOM = "UPLOAD_DICOM"
+    VIEW_DICOM = "VIEW_DICOM"
+    WADO_ACCESS = "WADO_ACCESS"
+
+    # Report
     CREATE_REPORT = "CREATE_REPORT"
     UPDATE_REPORT = "UPDATE_REPORT"
     EXPORT_PDF = "EXPORT_PDF"
+
+    # RAG / Search (Task 3.4)
     SEARCH = "SEARCH"
-    ASK_NL2SQL = "ASK_NL2SQL"
+    RAG_QUERY = "RAG_QUERY"
+    RAG_REFUSAL = "RAG_REFUSAL"
+    EXPORT_QA = "EXPORT_QA"
+
+    # Admin
     ADMIN_VIEW_USERS = "ADMIN_VIEW_USERS"
     ADMIN_UPDATE_USER = "ADMIN_UPDATE_USER"
     RATE_LIMITED = "RATE_LIMITED"

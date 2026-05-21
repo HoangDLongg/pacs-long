@@ -25,6 +25,40 @@ services:
       - ./orthanc/orthanc.json:/etc/orthanc/orthanc.json:ro
       - orthanc_data:/var/lib/orthanc/db
 
+  # ========== Dev-only services (Task 3.1) ==========
+  backend:
+    build: ./backend-v2
+    container_name: pacs_backend
+    restart: unless-stopped
+    profiles: ["dev", "demo"]
+    ports:
+      - "8000:8000"
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-pacs_db}
+      DB_USER: ${DB_USER:-pacs_user}
+      DB_PASS: ${DB_PASS:?DB_PASS must be set in .env}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
+      ORTHANC_URL: http://orthanc:8042
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      NL2SQL_ENABLED: "false"
+    depends_on:
+      - postgres
+      - orthanc
+    volumes:
+      - ./backend-v2:/app
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+
+  frontend:
+    build: ./frontend-react
+    container_name: pacs_frontend
+    profiles: ["dev", "demo"]
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+
 volumes:
   postgres_data:
   orthanc_data:

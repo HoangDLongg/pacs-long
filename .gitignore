@@ -29,10 +29,22 @@ orthanc_data/
 Thumbs.db
 desktop.ini
 
-# Logs
+# Logs — KHÔNG commit audit log (có thể chứa PII)
 *.log
 logs/
 
 # Specify
 .specify/
 
+# Backups (Task 3.9)
+backups/
+
+# Model weights (Task 1.G/1.H)
+embedding_finetuning/models/
+*.onnx
+*.bin
+*.safetensors
+
+# Security (Task 3.2) — KHÔNG commit secrets
+# .env đã gitignore ở trên
+# Không bao giờ commit JWT_SECRET, DB_PASS, API keys

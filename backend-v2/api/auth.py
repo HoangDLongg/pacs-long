@@ -74,7 +74,8 @@ def login(request: Request, body: LoginRequest, db: Session = Depends(get_db)):
             "id": user.id,
             "username": user.username,
             "full_name": user.full_name,
-            "role": user.role
+            "role": user.role,
+            "must_change_password": getattr(user, "must_change_password", False),
         }
     }
 
@@ -136,3 +137,40 @@ def get_me(current_user: User = Depends(AuthUtils.get_current_user)):
         "role": current_user.role,
         "is_active": current_user.is_active
     }
+
+
+# Task 3.5: Force password change cho patient
+class ChangePasswordRequest(BaseModel):
+    old_password: str
+    new_password: str
+
+
+@router.post("/change-password")
+def change_password(
+    request: Request,
+    body: ChangePasswordRequest,
+    current_user: User = Depends(AuthUtils.get_current_user),
+    db: Session = Depends(get_db),
+):
+    """POST /api/auth/change-password — Đổi mật khẩu.
+
+    Task 3.5: Patient account auto-created với password = PatientID@ → phải đổi.
+    """
+    if not AuthUtils.verify_password(body.old_password, current_user.password_hash):
+        raise HTTPException(status_code=400, detail="Mật khẩu cũ không đúng")
+
+    if len(body.new_password) < 8:
+        raise HTTPException(status_code=400, detail="Mật khẩu mới phải ≥ 8 ký tự")
+
+    if body.old_password == body.new_password:
+        raise HTTPException(status_code=400, detail="Mật khẩu mới phải khác mật khẩu cũ")
+
+    current_user.password_hash = AuthUtils.hash_password(body.new_password)
+    db.commit()
+
+    log_action(
+        request, AuditAction.PASSWORD_CHANGE,
+        user_id=current_user.id, username=current_user.username, role=current_user.role
+    )
+
+    return {"message": "Đổi mật khẩu thành công"}

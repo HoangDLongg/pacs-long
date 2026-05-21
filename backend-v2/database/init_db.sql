@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS users (
     full_name           VARCHAR(100),
     role                VARCHAR(20) NOT NULL CHECK (role IN ('admin', 'doctor', 'technician', 'patient')),
     is_active           BOOLEAN DEFAULT TRUE,
+    must_change_password BOOLEAN DEFAULT FALSE,  -- Task 3.5: patient auto-created cần đổi MK
     linked_patient_id   INT REFERENCES patients(id),
     created_at          TIMESTAMP DEFAULT NOW()
 );
@@ -91,3 +92,28 @@ BEGIN
         END IF;
     END IF;
 END $$;
+
+-- ========== BẢNG 6: rag_sessions (phiên hỏi đáp) — Task 2.10 ==========
+CREATE TABLE IF NOT EXISTS rag_sessions (
+    id              SERIAL PRIMARY KEY,
+    user_id         INT NOT NULL REFERENCES users(id),
+    title           VARCHAR(200),      -- auto-gen từ câu hỏi đầu
+    created_at      TIMESTAMP DEFAULT NOW(),
+    updated_at      TIMESTAMP DEFAULT NOW()
+);
+
+-- ========== BẢNG 7: rag_turns (mỗi lượt hỏi-đáp trong phiên) ==========
+CREATE TABLE IF NOT EXISTS rag_turns (
+    id              SERIAL PRIMARY KEY,
+    session_id      INT NOT NULL REFERENCES rag_sessions(id) ON DELETE CASCADE,
+    turn_number     INT NOT NULL,
+    question        TEXT NOT NULL,
+    answer          TEXT,
+    intent          VARCHAR(30),
+    report_ids      INT[],              -- IDs báo cáo đã retrieve
+    created_at      TIMESTAMP DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_rag_sessions_user ON rag_sessions(user_id);
+CREATE INDEX IF NOT EXISTS idx_rag_turns_session ON rag_turns(session_id);
+
