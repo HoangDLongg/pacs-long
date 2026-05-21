@@ -26,6 +26,17 @@ REFRESH_TOKEN_EXPIRE_DAYS = int(os.getenv("REFRESH_TOKEN_EXPIRE_DAYS", "7"))
 
 # OLLAMA
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
+OLLAMA_SUMMARIZE_MODEL = os.getenv("OLLAMA_SUMMARIZE_MODEL", "gemma4:e4b")
+OLLAMA_TIMEOUT = int(os.getenv("OLLAMA_TIMEOUT", "60"))
+
+# NL2SQL — deprecated in v2 (security: LLM không sinh SQL trên DB y tế)
+NL2SQL_ENABLED = os.getenv("NL2SQL_ENABLED", "false").lower() == "true"
+
+# Embedding model (Task 1.H: configurable for A/B fine-tuned vs vanilla)
+EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "intfloat/multilingual-e5-large")
+
+# Reranker (Task 2.7)
+RERANK_ENABLED = os.getenv("RERANK_ENABLED", "true").lower() == "true"
 
 # App settings
 APP_ENV = os.getenv("APP_ENV", "development")

@@ -1,14 +1,18 @@
 """
-api/ask.py — NL2SQL + RAG Hỏi đáp API
-UC15: POST /api/ask
+api/ask.py — Hỏi đáp API cho PACS++ v2
 
-Tách riêng theo kiến trúc README:
-  /api/search → RAG search (UC12-14)
-  /api/ask    → NL2SQL + RAG routing (UC15)
+v2: Router 2-intent (PATIENT_LOOKUP + SEMANTIC).
+  - PATIENT_LOOKUP → patient_search()
+  - SEMANTIC → hybrid_search() + LLM summarize (Phase 2.1)
+  - NL2SQL deprecated, gated behind NL2SQL_ENABLED flag
+
+Rate limit: 10 requests/minute/IP (tốn tài nguyên LLM)
 """
 
 import os
+import re
 import sys
+import logging
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
@@ -19,6 +23,9 @@ from slowapi.util import get_remote_address
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from core.auth_utils import AuthUtils
 from models.user import User
+import config
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api", tags=["Ask"])
 limiter = Limiter(key_func=get_remote_address)
@@ -26,29 +33,107 @@ limiter = Limiter(key_func=get_remote_address)
 
 class AskRequest(BaseModel):
     """Câu hỏi tự nhiên"""
-    question: str = Field(..., min_length=1, description="Câu hỏi (VD: 'Bao nhiêu ca CT hôm nay?')")
+    question: str = Field(..., min_length=1, description="Câu hỏi (VD: 'tổn thương phổi dạng nốt')")
 
 
 @router.post("/ask")
-@limiter.limit("10/minute")  # Giới hạn 10 câu hỏi/phút/IP (tốn tài nguyên LLM)
+@limiter.limit("10/minute")
 def ask_endpoint(
     request: Request,
     body: AskRequest,
     current_user: User = Depends(AuthUtils.require_roles("admin", "doctor")),
 ):
-    """POST /api/ask — Hỏi đáp tự nhiên (UC15)
+    """POST /api/ask — Hỏi đáp tự nhiên
 
-    Pipeline:
-      1. query_router.classify() → STRUCTURED / SEMANTIC / HYBRID
-      2. STRUCTURED → rule NL2SQL → Ollama → Gemini
-      3. SEMANTIC → hybrid_search (dense + BM25)
-      4. HYBRID → cả SQL + RAG
-
-    Rate limit: 10 requests/minute/IP
+    v2 Pipeline:
+      1. query_router.classify() → PATIENT_LOOKUP / SEMANTIC
+      2. PATIENT_LOOKUP → patient_search() (ILIKE tên/mã BN)
+      3. SEMANTIC → hybrid_search() + (Phase 2.1: LLM summarize)
+      4. NL2SQL deprecated — chỉ chạy khi NL2SQL_ENABLED=true
 
     Returns:
-      intent, confidence, sql, source, data[], rag_results[], answer, router_debug
+      intent, confidence, answer, rag_results[], router_debug
     """
-    from core.nl2sql_engine import ask
-    return ask(body.question)
+    question = body.question.strip()
+    if not question:
+        return {"intent": None, "answer": "Vui lòng nhập câu hỏi."}
 
+    # Step 1: Classify
+    from core.query_router import classify
+    intent, confidence, debug_info = classify(question)
+    logger.info(f"[Ask] Intent: {intent} (conf={confidence:.2f})")
+
+    result = {
+        "intent": intent,
+        "confidence": round(confidence, 4),
+        "question": question,
+        "sql": None,
+        "source": None,
+        "data": [],
+        "answer": "",
+        "rag_results": [],
+        "router_debug": debug_info,
+    }
+
+    # Step 1.5: Refusal check (Task 2.4) — before any processing
+    from core.rag_safety import should_refuse, get_refusal_result
+    refused, refusal_reason = should_refuse(question)
+    if refused:
+        return get_refusal_result(question, refusal_reason)
+
+    if intent == "PATIENT_LOOKUP":
+        from core.rag_engine import patient_search
+        # Trích xuất tên (bỏ prefix "tìm", "bệnh nhân"...)
+        name_query = re.sub(
+            r'^(?:tìm|tim|benh nhan|bệnh nhân|tên|ten|hồ sơ|ho so)\s+',
+            '', question, flags=re.IGNORECASE
+        ).strip()
+        patient_results = patient_search(name_query, limit=20)
+        result["rag_results"] = patient_results
+        result["source"] = "patient_lookup"
+        if patient_results:
+            result["answer"] = f'Tìm thấy **{len(patient_results)}** kết quả cho bệnh nhân "{name_query}".'
+        else:
+            result["answer"] = f'Không tìm thấy bệnh nhân có tên "{name_query}".'
+
+    elif intent == "SEMANTIC":
+        from core.rag_engine import hybrid_search
+        from core.rag_generator import summarize, build_context
+        from core.grounding import apply_grounding_guard
+
+        # Step 2: Retrieve
+        rag_results = hybrid_search(question, top_k=10)
+        result["rag_results"] = rag_results
+        result["source"] = "hybrid_search"
+
+        # Step 3: Generate (Task 2.1 + 2.2)
+        gen = summarize(question, rag_results)
+        result["answer"] = gen["answer"]
+        result["used_report_ids"] = gen["used_report_ids"]
+        result["citations"] = gen["citations"]
+        result["model"] = gen.get("model")
+
+        # Step 4: Grounding guard (Task 2.3)
+        if not gen.get("fallback"):
+            context = build_context(rag_results[:5])
+            guard = apply_grounding_guard(gen["answer"], rag_results[:5], context)
+            result["answer"] = guard["answer"]
+            result["grounding"] = guard["grounding"]
+            if guard.get("warning"):
+                result["warning"] = guard["warning"]
+
+    # Legacy NL2SQL path — deprecated, gated behind flag
+    elif intent == "STRUCTURED" and config.NL2SQL_ENABLED:
+        logger.warning("[Ask] NL2SQL legacy path triggered (deprecated)")
+        from core.nl2sql_engine import llm_nl2sql, execute_sql, generate_answer
+        nl2sql_result = llm_nl2sql(question)
+        if nl2sql_result:
+            result["sql"] = nl2sql_result["sql"]
+            result["source"] = nl2sql_result.get("source", "unknown")
+            sql_result = execute_sql(nl2sql_result["sql"])
+            result["data"] = sql_result.get("data", [])
+            result["answer"] = generate_answer(question, intent, sql_result=sql_result)
+        else:
+            result["answer"] = "Không thể tạo truy vấn từ câu hỏi này."
+
+    return result
