@@ -337,9 +337,10 @@ def hybrid_search(
     dense_weight: float = 0.6,
     sparse_weight: float = 0.4,
     filters=None,
+    use_reranker: Optional[bool] = None,
 ) -> List[Dict]:
     """
-    Hybrid search: Dense (pgvector) + Sparse (BM25) + RRF fusion + metadata filter.
+    Hybrid search: Dense (pgvector) + Sparse (BM25) + RRF + filter + rerank.
     Copy RRF pattern from 6803_rag/core/rag/hybrid_retriever.py
 
     Spec UC14:
@@ -349,7 +350,11 @@ def hybrid_search(
     Task 2.6 (metadata filter):
         If `filters` is None, auto-parse from query via query_parser.parse_filters.
         Then post-filter results by modality/date/status.
-        Retrieve with margin (top_k*3) so filtering doesn't starve top_k.
+
+    Task 2.7 (cross-encoder rerank):
+        If use_reranker is None → use config.RERANK_ENABLED (default true).
+        Retrieve top_k*4 candidates → rerank → top_k.
+        Fallback to RRF order if reranker model unavailable.
     """
     if not query or not query.strip():
         return []
@@ -363,12 +368,20 @@ def hybrid_search(
             logger.warning(f"[Hybrid] parse_filters failed: {e}")
             filters = None
 
+    # Task 2.7: Resolve reranker enable flag (param > config > default True)
+    if use_reranker is None:
+        try:
+            import config as _config
+            use_reranker = getattr(_config, "RERANK_ENABLED", True)
+        except Exception:
+            use_reranker = False
+
     search_text = (filters.remaining_text if (filters and filters.remaining_text) else query) or query
     has_active_filter = bool(
         filters and (filters.modality or filters.date_from or filters.date_to or filters.status)
     )
-    # Retrieve more candidates when filtering to avoid starvation
-    retrieve_k = top_k * 3 if has_active_filter else top_k * 2
+    # Retrieve more candidates when filtering OR reranking
+    retrieve_k = top_k * 4 if use_reranker else (top_k * 3 if has_active_filter else top_k * 2)
 
     # 1. Dense search (pgvector)
     dense_results = dense_search(search_text, top_k=retrieve_k)
@@ -441,10 +454,20 @@ def hybrid_search(
             f"(modality={filters.modality}, date={filters.date_from}-{filters.date_to}, status={filters.status})"
         )
 
-    results = results[:top_k]
+    # Task 2.7: cross-encoder rerank (uses query text, not stripped search_text)
+    if use_reranker and results:
+        try:
+            from core.reranker import rerank as _rerank
+            results = _rerank(query, results, top_k=top_k)
+        except Exception as e:
+            logger.warning(f"[Hybrid] rerank failed: {e}, falling back to RRF order")
+            results = results[:top_k]
+    else:
+        results = results[:top_k]
 
     logger.info(
-        f"[Hybrid] query='{query[:30]}' → {len(results)} results (>={MIN_SIMILARITY_THRESHOLD}) "
-        f"(dense={len(dense_results)}, sparse={len(sparse_results)}, filtered={has_active_filter})"
+        f"[Hybrid] query='{query[:30]}' → {len(results)} results "
+        f"(dense={len(dense_results)}, sparse={len(sparse_results)}, "
+        f"filtered={has_active_filter}, reranked={use_reranker})"
     )
     return results
