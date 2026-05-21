@@ -38,6 +38,10 @@ export default function ReportPage() {
 
   const [editMode,  setEditMode]  = useState(false)   // bắt đầu read, bấm Edit mới cho edit
 
+  // Task 3.7: Autosave draft
+  const [draftBanner, setDraftBanner] = useState(false)  // hiện banner khôi phục
+  const DRAFT_KEY = `pacs_report_draft_${studyId}`
+
   // ---- Load data ----
   useEffect(() => {
     if (!studyId) return
@@ -58,15 +62,64 @@ export default function ReportPage() {
         setConclusion(r.conclusion || '')
         setRecommendation(r.recommendation || '')
         setEditMode(false)   // có report → xem trước
+
+        // Task 3.7: Check draft khác content server
+        try {
+          const draft = JSON.parse(localStorage.getItem(DRAFT_KEY))
+          if (draft && (draft.findings !== (r.findings || '') || draft.conclusion !== (r.conclusion || ''))) {
+            setDraftBanner(true)
+          }
+        } catch {}
       } else {
         // Chưa có báo cáo → nếu doctor/admin thì bật edit luôn
         setReport(null)
         setEditMode(canEdit)
+
+        // Task 3.7: Restore draft nếu có
+        try {
+          const draft = JSON.parse(localStorage.getItem(DRAFT_KEY))
+          if (draft) {
+            setFindings(draft.findings || '')
+            setConclusion(draft.conclusion || '')
+            setRecommendation(draft.recommendation || '')
+          }
+        } catch {}
       }
     }).catch((err) => {
       setLoadErr(err.message)
     }).finally(() => setLoading(false))
   }, [studyId])
+
+  // Task 3.7: Autosave draft — debounce 2s
+  useEffect(() => {
+    if (!editMode) return
+    const timer = setTimeout(() => {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({
+        findings, conclusion, recommendation,
+        timestamp: Date.now(),
+      }))
+    }, 2000)
+    return () => clearTimeout(timer)
+  }, [findings, conclusion, recommendation, editMode, DRAFT_KEY])
+
+  // Task 3.7: Khôi phục draft
+  const handleRestoreDraft = useCallback(() => {
+    try {
+      const draft = JSON.parse(localStorage.getItem(DRAFT_KEY))
+      if (draft) {
+        setFindings(draft.findings || '')
+        setConclusion(draft.conclusion || '')
+        setRecommendation(draft.recommendation || '')
+        setEditMode(true)
+      }
+    } catch {}
+    setDraftBanner(false)
+  }, [DRAFT_KEY])
+
+  const handleDiscardDraft = useCallback(() => {
+    localStorage.removeItem(DRAFT_KEY)
+    setDraftBanner(false)
+  }, [DRAFT_KEY])
 
   // ---- Save (create or update) ----
   const handleSave = useCallback(async () => {
@@ -97,6 +150,7 @@ export default function ReportPage() {
         setSaveMsg({ type: 'success', text: 'Tạo báo cáo thành công. Trạng thái → REPORTED' })
       }
       setEditMode(false)
+      localStorage.removeItem(DRAFT_KEY)  // Task 3.7: clear draft on save
       // Reload report để có doctor_name, timestamp mới
       const fresh = await getReport(studyId)
       if (fresh?.report) setReport(fresh.report)
@@ -236,6 +290,17 @@ export default function ReportPage() {
             className="alert__close"
             onClick={() => setSaveMsg(null)}
           >x</button>
+        </div>
+      )}
+
+      {/* ---- Task 3.7: Draft restore banner ---- */}
+      {draftBanner && (
+        <div className="alert alert--info" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span>Có bản nháp chưa lưu. Khôi phục hoặc bỏ?</span>
+          <div>
+            <button className="btn btn--primary btn--sm" onClick={handleRestoreDraft}>Khôi phục</button>
+            <button className="btn btn--ghost btn--sm" onClick={handleDiscardDraft} style={{ marginLeft: '8px' }}>Bỏ</button>
+          </div>
         </div>
       )}
 
