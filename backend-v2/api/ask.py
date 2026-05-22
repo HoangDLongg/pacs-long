@@ -109,11 +109,12 @@ def ask_endpoint(
         # Step 3: Generate (Task 2.1 + 2.2)
         gen = summarize(question, rag_results)
         result["answer"] = gen["answer"]
-        result["used_report_ids"] = gen["used_report_ids"]
-        result["citations"] = gen["citations"]
+        result["used_report_ids"] = gen.get("used_report_ids", [])
+        result["citations"] = gen.get("citations", {})
         result["model"] = gen.get("model")
+        result["fallback"] = gen.get("fallback", False)
 
-        # Step 4: Grounding guard (Task 2.3)
+        # Step 4: Grounding guard (Task 2.3) — skip khi LLM fallback (template answer)
         if not gen.get("fallback"):
             context = build_context(rag_results[:5])
             guard = apply_grounding_guard(gen["answer"], rag_results[:5], context)

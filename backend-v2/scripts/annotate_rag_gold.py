@@ -93,26 +93,42 @@ def _query_tokens(query: str) -> List[str]:
     return [t for t in cleaned.split() if len(t) >= 3]
 
 
-def auto_curate(candidates: List[dict], query: str, min_score: float = 0.70) -> List[int]:
-    """Heuristic: candidate is relevant iff score >= min_score AND
-    at least one query keyword appears in snippet.
+def _expanded_match_tokens(query: str) -> List[str]:
+    """Query tokens + synonym-expanded variants (W1-01)."""
+    from core.query_rewriter import expand_synonyms
 
-    Conservative: corpus gaps → empty list (honest > over-eager).
-    Human reviewer should still verify before training/eval.
+    tokens = set(_query_tokens(query))
+    for variant in expand_synonyms(query):
+        tokens.update(_query_tokens(variant))
+    return [t for t in tokens if len(t) >= 3]
+
+
+def auto_curate(
+    candidates: List[dict],
+    query: str,
+    min_score: float = 0.70,
+) -> tuple[List[int], List[str]]:
+    """Heuristic: score threshold + synonym-aware token match in snippet.
+
+    Returns (relevant_ids, match_tokens_used) for reviewer audit trail.
     """
-    tokens = _query_tokens(query)
+    tokens = _expanded_match_tokens(query)
     if not tokens:
-        return []
+        return [], []
+
+    # Short queries (≤3 words): slightly lower threshold — dense scores vary
+    word_count = len(query.split())
+    threshold = 0.65 if word_count <= 3 else min_score
 
     relevant = []
     for c in candidates:
         score = c.get("score", 0)
         snippet = (c.get("snippet") or "").lower()
-        if score < min_score:
+        if score < threshold:
             continue
         if any(tok in snippet for tok in tokens):
             relevant.append(c["id"])
-    return relevant
+    return relevant, tokens
 
 
 def main():
@@ -183,8 +199,11 @@ def main():
             "candidates_preview": previews,
         }
         if args.curate:
-            curated = auto_curate(previews, it["query"], min_score=args.min_score)
+            curated, match_tokens = auto_curate(
+                previews, it["query"], min_score=args.min_score
+            )
             new_item["relevant_report_ids"] = curated
+            new_item["auto_curate_match_tokens"] = match_tokens[:20]
         annotated.append(new_item)
         marker = f" → curated {len(new_item.get('relevant_report_ids', []))}" if args.curate else ""
         print(f"  [{it['id']}] '{it['query'][:40]}' → {len(cand_ids)} candidates{marker}")

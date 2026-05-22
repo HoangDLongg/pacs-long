@@ -150,9 +150,14 @@ def summarize(question: str, retrieved: List[Dict]) -> Dict:
     except Exception as e:
         logger.error(f"[RAG] Summarize failed: {e}")
 
-    # Fallback template nếu LLM lỗi
+    # Fallback khi Ollama timeout / down / lỗi — vẫn trả rag_results cho FE
     if not answer:
-        answer = f"Tìm thấy {len(top_reports)} báo cáo liên quan. (LLM tạm không khả dụng)"
+        ids_preview = ", ".join(f"#{rid}" for rid in used_ids[:5])
+        answer = (
+            f"Không thể tạo tóm tắt (LLM tạm không khả dụng). "
+            f"Tìm thấy **{len(top_reports)}** báo cáo liên quan ({ids_preview}). "
+            f"Vui lòng xem danh sách nguồn bên dưới."
+        )
         fallback = True
 
     # Citation extraction + validation
