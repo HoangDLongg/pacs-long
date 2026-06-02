@@ -28,7 +28,7 @@ def get_worklist(
     status: Optional[str] = Query(None),
     patient_search: Optional[str] = Query(None, description="Tìm BN theo tên/mã"),
     page: int = Query(1, ge=1, description="Trang"),
-    page_size: int = Query(50, ge=1, le=200, description="Số ca/trang"),
+    page_size: int = Query(200, ge=1, le=500, description="Số ca/trang"),
     current_user: User = Depends(AuthUtils.get_current_user),
 ):
     """GET /api/worklist — Danh sách ca chụp + filter + pagination + search BN
@@ -49,9 +49,27 @@ def get_worklist(
         if modality:
             base_where += " AND s.modality = %s"
             params.append(modality)
-        if status:
-            base_where += " AND s.status = %s"
-            params.append(status)
+        if status == "PENDING":
+            # Chua co bao cao (nguon that: diagnostic_reports)
+            base_where += """
+                AND NOT EXISTS (
+                    SELECT 1 FROM diagnostic_reports dr WHERE dr.study_id = s.id
+                )
+            """
+        elif status == "REPORTED":
+            base_where += """
+                AND EXISTS (
+                    SELECT 1 FROM diagnostic_reports dr WHERE dr.study_id = s.id
+                )
+                AND s.status = 'REPORTED'
+            """
+        elif status == "VERIFIED":
+            base_where += """
+                AND EXISTS (
+                    SELECT 1 FROM diagnostic_reports dr WHERE dr.study_id = s.id
+                )
+                AND s.status = 'VERIFIED'
+            """
         if patient_search:
             base_where += " AND (p.full_name ILIKE %s OR p.patient_id ILIKE %s)"
             params.extend([f"%{patient_search}%", f"%{patient_search}%"])

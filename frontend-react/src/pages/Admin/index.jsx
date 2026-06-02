@@ -22,6 +22,23 @@ const ROLE_MAP = {
   patient:     { label: 'Bệnh nhân',  cls: 'badge badge--success' },
 }
 
+function PasswordCell({ value }) {
+  const [show, setShow] = useState(false)
+  return (
+    <span className="password-cell">
+      <code className="mono-data">{show ? value : '······'}</code>
+      <button
+        type="button"
+        className="password-toggle"
+        onClick={() => setShow(s => !s)}
+        title={show ? 'An mat khau' : 'Hien mat khau'}
+      >
+        {show ? 'Hide' : 'Show'}
+      </button>
+    </span>
+  )
+}
+
 export default function AdminPage() {
   const [users, setUsers]       = useState([])
   const [system, setSystem]     = useState(null)
@@ -73,19 +90,19 @@ export default function AdminPage() {
       {system && (
         <div className="stat-grid">
           <div className="stat-card">
-            <div className="stat-card__value">{system.users}</div>
+            <div className="stat-card__value mono-data">{system.users}</div>
             <div className="stat-card__label">Tài khoản</div>
           </div>
           <div className="stat-card">
-            <div className="stat-card__value">{system.patients}</div>
+            <div className="stat-card__value mono-data">{system.patients}</div>
             <div className="stat-card__label">Bệnh nhân</div>
           </div>
           <div className="stat-card">
-            <div className="stat-card__value">{system.studies}</div>
+            <div className="stat-card__value mono-data">{system.studies}</div>
             <div className="stat-card__label">Ca chụp</div>
           </div>
           <div className="stat-card">
-            <div className="stat-card__value">{system.reports}</div>
+            <div className="stat-card__value mono-data">{system.reports}</div>
             <div className="stat-card__label">Báo cáo</div>
           </div>
         </div>
@@ -93,25 +110,25 @@ export default function AdminPage() {
 
       {/* ---- Role breakdown ---- */}
       {system?.roles && (
-        <div className="card" style={{ marginBottom: '1.5rem', padding: '1.25rem' }}>
-          <h3 style={{ marginBottom: '0.75rem', color: 'var(--text-primary)' }}>
-            Phân bổ vai trò
-          </h3>
-          <div style={{ display: 'flex', gap: '1.5rem', flexWrap: 'wrap' }}>
-            <span>Admin: <strong>{system.roles.admins}</strong></span>
-            <span>Bác sĩ: <strong>{system.roles.doctors}</strong></span>
-            <span>Kỹ thuật: <strong>{system.roles.technicians}</strong></span>
-            <span>Bệnh nhân: <strong>{system.roles.patients}</strong></span>
+        <div className="card card--mb-6">
+          <div className="card__header">
+            <h3>Phân bổ vai trò</h3>
+          </div>
+          <div className="card__body">
+            <div className="role-breakdown">
+              <span>Admin: <strong className="mono-data">{system.roles.admins}</strong></span>
+              <span>Bác sĩ: <strong className="mono-data">{system.roles.doctors}</strong></span>
+              <span>Kỹ thuật: <strong className="mono-data">{system.roles.technicians}</strong></span>
+              <span>Bệnh nhân: <strong className="mono-data">{system.roles.patients}</strong></span>
+            </div>
           </div>
         </div>
       )}
 
       {/* ---- Users Table ---- */}
-      <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-        <div style={{ padding: '1rem 1.25rem', borderBottom: '1px solid var(--border)' }}>
-          <h3 style={{ margin: 0, color: 'var(--text-primary)' }}>
-            Danh sách tài khoản ({users.length})
-          </h3>
+      <div className="card">
+        <div className="card__header">
+          <h3>Danh sách tài khoản ({users.length})</h3>
         </div>
         <div className="table-wrapper">
           <table className="data-table">
@@ -130,16 +147,16 @@ export default function AdminPage() {
                 const role = ROLE_MAP[u.role] || { label: u.role, cls: 'badge' }
                 return (
                   <tr key={u.id}>
-                    <td>{u.id}</td>
+                    <td className="mono-data">{u.id}</td>
                     <td><strong>{u.username}</strong></td>
-                    <td>{u.full_name || '—'}</td>
+                    <td>{u.full_name || '-'}</td>
                     <td><span className={role.cls}>{role.label}</span></td>
                     <td>
                       <span className={u.is_active ? 'badge badge--success' : 'badge badge--danger'}>
                         {u.is_active ? 'Hoạt động' : 'Khóa'}
                       </span>
                     </td>
-                    <td>{u.created_at ? new Date(u.created_at).toLocaleDateString('vi-VN') : '—'}</td>
+                    <td className="mono-data">{u.created_at ? new Date(u.created_at).toLocaleDateString('vi-VN') : '-'}</td>
                   </tr>
                 )
               })}
@@ -149,10 +166,10 @@ export default function AdminPage() {
       </div>
 
       {/* ---- Default accounts info ---- */}
-      <div className="card" style={{ marginTop: '1.5rem', padding: '1.25rem' }}>
-        <h3 style={{ marginBottom: '0.75rem', color: 'var(--text-primary)' }}>
-          Tài khoản mặc định
-        </h3>
+      <div className="card card--mt-6">
+        <div className="card__header">
+          <h3>Tài khoản mặc định</h3>
+        </div>
         <div className="table-wrapper">
           <table className="data-table">
             <thead>
@@ -163,11 +180,11 @@ export default function AdminPage() {
               </tr>
             </thead>
             <tbody>
-              <tr><td>admin</td><td>admin123</td><td>Quản trị viên</td></tr>
-              <tr><td>dr.nam</td><td>doctor123</td><td>Bác sĩ</td></tr>
-              <tr><td>dr.lan</td><td>doctor123</td><td>Bác sĩ</td></tr>
-              <tr><td>tech.hung</td><td>tech123</td><td>Kỹ thuật viên</td></tr>
-              <tr><td>tech.mai</td><td>tech123</td><td>Kỹ thuật viên</td></tr>
+              <tr><td className="mono-data">admin</td><td><PasswordCell value="admin123" /></td><td>Quản trị viên</td></tr>
+              <tr><td className="mono-data">dr.nam</td><td><PasswordCell value="doctor123" /></td><td>Bác sĩ</td></tr>
+              <tr><td className="mono-data">dr.lan</td><td><PasswordCell value="doctor123" /></td><td>Bác sĩ</td></tr>
+              <tr><td className="mono-data">tech.hung</td><td><PasswordCell value="tech123" /></td><td>Kỹ thuật viên</td></tr>
+              <tr><td className="mono-data">tech.mai</td><td><PasswordCell value="tech123" /></td><td>Kỹ thuật viên</td></tr>
             </tbody>
           </table>
         </div>

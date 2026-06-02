@@ -7,15 +7,14 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from core.auth_utils import AuthUtils
 from core.dicom_parser import DicomParser
 from core.orthanc_client import OrthancClient
-from database.connection import DatabaseConnection
+from database.connection import get_connection, release_connection
 from psycopg2.extras import RealDictCursor
 
 DICOM_DIR = r"E:\HoangDucLong_javisai\pacs_rag_system\dataset\dicom"
 
 
 def upload_all(max_files=0):
-    DatabaseConnection.init_db()
-    conn = DatabaseConnection.get_connection()
+    conn = get_connection()
     cursor = conn.cursor(cursor_factory=RealDictCursor)
 
     count = 0
@@ -42,14 +41,15 @@ def upload_all(max_files=0):
 
                 # 2. Upsert patient
                 cursor.execute("""
-                    INSERT INTO patients (patient_id, full_name, gender)
-                    VALUES (%s, %s, %s)
+                    INSERT INTO patients (patient_id, full_name, gender, birth_date)
+                    VALUES (%s, %s, %s, %s)
                     ON CONFLICT (patient_id) DO NOTHING
                     RETURNING id
                 """, (
                     metadata["patient_id"],
                     metadata["patient_name"] or metadata["patient_id"],
-                    metadata["patient_sex"] if metadata["patient_sex"] in ("M", "F") else None
+                    metadata["patient_sex"] if metadata["patient_sex"] in ("M", "F") else None,
+                    metadata.get("patient_birth_date")
                 ))
                 result = cursor.fetchone()
                 if result:
@@ -75,7 +75,7 @@ def upload_all(max_files=0):
                     metadata["study_uid"],
                     patient_db_id,
                     metadata["study_date"],
-                    metadata["modality"] if metadata["modality"] in ("CR","CT","MR","US","DX","MG","SEG") else None,
+                    metadata["modality"] if metadata["modality"] in ("CR","CT","MR","US","DX","MG","SEG","PT","RTSTRUCT") else None,
                     metadata["body_part"],
                     metadata["study_description"],
                     orthanc_study_id
@@ -117,7 +117,7 @@ def upload_all(max_files=0):
     elapsed = time.time() - start
 
     cursor.close()
-    DatabaseConnection.release_connection(conn)
+    release_connection(conn)
 
     print(f"\n{'='*50}")
     print(f"  DONE!")

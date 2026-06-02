@@ -1,14 +1,9 @@
 """
-seed_reports.py — Tải text báo cáo y tế từ ViX-Ray (HuggingFace)
-và seed vào bảng diagnostic_reports cho RAG search.
+seed_reports.py -- Tai bao cao y te tieng Viet tu VNMedical_bv175
+va gan vao studies DUNG theo modality (X-quang nguc / CT nao).
 
-Chỉ tải TEXT (findings + impressions), KHÔNG tải ảnh 17GB.
-
-Usage:
-  pip install datasets
-  python scripts/seed_reports.py
+Chi seed 300 reports, 80 studies con lai khong co bao cao.
 """
-
 import sys
 import os
 import random
@@ -20,9 +15,30 @@ from psycopg2.extras import RealDictCursor
 
 DB_CONN = "host=localhost port=5432 dbname=pacs_db user=pacs_user password=pacs_pass"
 
+REPORTS_TARGET = 300
+
+# Keywords de phan loai bao cao
+CHEST_KW = ["phoi", "nguc", "tim", "trung that", "mang phoi", "x-quang", "lung",
+            "rib", "suon", "hoan", "pha", "cung dong mach", "khi quan",
+            "phe quan", "bong tim", "dong mach chu"]
+BRAIN_KW = ["nao", "so", "mach mau nao", "xuat huyet", "nhi thung",
+            "brain", "skull", "thung nao", "man nao", "nao that",
+            "cau nao", "tieu nao", "than nao", "duong giua"]
+
+
+def classify_report(text):
+    """Phan loai bao cao: chest / brain / unknown"""
+    t = text.lower()
+    chest_score = sum(1 for kw in CHEST_KW if kw in t)
+    brain_score = sum(1 for kw in BRAIN_KW if kw in t)
+    if chest_score > brain_score and chest_score > 0:
+        return "chest"
+    elif brain_score > chest_score and brain_score > 0:
+        return "brain"
+    return "unknown"
+
 
 def get_studies_without_reports(conn):
-    """Lấy danh sách studies chưa có báo cáo"""
     cur = conn.cursor(cursor_factory=RealDictCursor)
     cur.execute("""
         SELECT s.id, s.modality, s.body_part, s.description
@@ -37,76 +53,110 @@ def get_studies_without_reports(conn):
 
 
 def get_doctor_ids(conn):
-    """Lấy danh sách doctor để gán báo cáo"""
     cur = conn.cursor(cursor_factory=RealDictCursor)
     cur.execute("SELECT id FROM users WHERE role IN ('doctor', 'admin')")
     doctors = [r["id"] for r in cur.fetchall()]
     cur.close()
-    return doctors if doctors else [1]  # fallback admin=1
+    return doctors if doctors else [1]
 
 
-def download_vixray_texts(max_reports=200):
-    """Tải text findings/impressions từ ViX-Ray (streaming, không tải ảnh)"""
+def download_reports(max_reports=500):
+    """Tai text tu VNMedical_bv175 (streaming, chi text)"""
     try:
         from datasets import load_dataset
     except ImportError:
-        print("[ERROR] Cần cài: pip install datasets")
-        print("  Chạy: .\\venv\\Scripts\\pip.exe install datasets")
+        print("[ERROR] Can cai: pip install datasets")
         sys.exit(1)
 
-    print("[1/3] Đang tải ViX-Ray dataset (chỉ text, streaming)...")
-    
+    print("[1/3] Dang tai VNMedical_bv175 (chi text, streaming)...")
+
     ds = load_dataset(
         "MilitaryHospital175/VNMedical_bv175",
         split="train",
-        streaming=True,  # ← KHÔNG tải toàn bộ 17GB
+        streaming=True,
     )
 
-    reports = []
+    chest_reports = []
+    brain_reports = []
+    other_reports = []
+
     for i, row in enumerate(ds):
-        if i >= max_reports:
+        if len(chest_reports) + len(brain_reports) >= max_reports:
             break
 
         findings = row.get("findings") or row.get("Findings") or ""
         impressions = row.get("impressions") or row.get("Impressions") or row.get("impression") or ""
 
-        # Bỏ qua rows trống
         if not findings.strip() and not impressions.strip():
             continue
 
-        reports.append({
+        report = {
             "findings": findings.strip(),
             "conclusion": impressions.strip(),
-        })
+        }
 
-        if (i + 1) % 50 == 0:
-            print(f"  ... đã tải {i + 1} rows, {len(reports)} có text")
+        # Phan loai
+        full_text = findings + " " + impressions
+        cat = classify_report(full_text)
 
-    print(f"[1/3] Hoàn tất: {len(reports)} báo cáo có text")
-    return reports
+        if cat == "chest":
+            chest_reports.append(report)
+        elif cat == "brain":
+            brain_reports.append(report)
+        else:
+            other_reports.append(report)
+
+        if (i + 1) % 100 == 0:
+            print(f"  ... {i+1} rows | chest={len(chest_reports)} brain={len(brain_reports)} other={len(other_reports)}")
+
+    print(f"[1/3] Hoan tat: chest={len(chest_reports)}, brain={len(brain_reports)}, other={len(other_reports)}")
+    return chest_reports, brain_reports, other_reports
 
 
-def seed_reports(conn, reports, studies, doctor_ids):
-    """Insert reports vào DB, gán cho studies chưa có báo cáo"""
+def seed_reports(conn, studies, chest_reps, brain_reps, other_reps, doctor_ids, target=300):
     cur = conn.cursor()
     inserted = 0
 
-    # Shuffle reports để random
-    random.shuffle(reports)
+    # Tach studies theo modality
+    chest_studies = [s for s in studies if s["modality"] == "CR" or (s.get("body_part") or "").upper() == "CHEST"]
+    brain_studies = [s for s in studies if s["modality"] == "CT" or (s.get("body_part") or "").upper() == "HEAD"]
+    other_studies = [s for s in studies if s not in chest_studies and s not in brain_studies]
 
-    for i, study in enumerate(studies):
-        if i >= len(reports):
+    random.shuffle(chest_reps)
+    random.shuffle(brain_reps)
+    random.shuffle(other_reps)
+
+    # Tinh so luong: chia deu target cho 2 loai
+    chest_target = min(len(chest_studies), len(chest_reps), target // 2 + 50)
+    brain_target = min(len(brain_studies), len(brain_reps), target - chest_target)
+    # Bo sung tu other neu thieu
+    remaining = target - chest_target - brain_target
+
+    pairs = []
+    for i in range(chest_target):
+        pairs.append((chest_studies[i], chest_reps[i]))
+    for i in range(brain_target):
+        pairs.append((brain_studies[i], brain_reps[i]))
+    # Gan other reports cho studies con lai
+    other_idx = 0
+    for s in other_studies[:remaining]:
+        if other_idx < len(other_reps):
+            pairs.append((s, other_reps[other_idx]))
+            other_idx += 1
+
+    random.shuffle(pairs)
+
+    for study, report in pairs:
+        if inserted >= target:
             break
 
-        report = reports[i]
         doctor_id = random.choice(doctor_ids)
-
-        # Thêm recommendation dựa trên nội dung
-        recommendation = "Theo dõi định kỳ, chụp lại sau 3-6 tháng nếu cần."
-        if "u" in report["conclusion"].lower() or "khối" in report["conclusion"].lower():
-            recommendation = "Đề nghị chụp CT có tiêm thuốc cản quang để đánh giá thêm."
-        elif "viêm" in report["conclusion"].lower():
-            recommendation = "Đề nghị điều trị nội khoa và tái khám sau 2 tuần."
+        recommendation = "Theo doi dinh ky, chup lai sau 3-6 thang neu can."
+        c = report["conclusion"].lower()
+        if "u" in c or "khoi" in c:
+            recommendation = "De nghi chup CT co tiem thuoc can quang de danh gia them."
+        elif "viem" in c:
+            recommendation = "De nghi dieu tri noi khoa va tai kham sau 2 tuan."
 
         try:
             cur.execute("""
@@ -120,14 +170,11 @@ def seed_reports(conn, reports, studies, doctor_ids):
                 report["conclusion"],
                 recommendation,
             ))
-
-            # Update study status → REPORTED
             cur.execute(
                 "UPDATE studies SET status = 'REPORTED' WHERE id = %s AND status = 'PENDING'",
                 (study["id"],)
             )
             inserted += 1
-
         except Exception as e:
             print(f"  [WARN] Study {study['id']}: {e}")
             conn.rollback()
@@ -140,51 +187,55 @@ def seed_reports(conn, reports, studies, doctor_ids):
 
 def main():
     print("=" * 60)
-    print("  PACS++ — Seed Diagnostic Reports từ ViX-Ray")
+    print("  PACS++ -- Seed Diagnostic Reports")
     print("=" * 60)
 
-    # 1. Check DB
     conn = psycopg2.connect(DB_CONN)
     studies = get_studies_without_reports(conn)
     doctor_ids = get_doctor_ids(conn)
 
-    print(f"\n[DB] Studies chưa có báo cáo: {len(studies)}")
-    print(f"[DB] Doctor IDs available: {doctor_ids}")
+    print(f"\n[DB] Studies chua co bao cao: {len(studies)}")
+    print(f"[DB] Doctor IDs: {doctor_ids}")
 
     if not studies:
-        print("[OK] Tất cả studies đã có báo cáo. Không cần seed thêm.")
+        print("[OK] Tat ca studies da co bao cao.")
         conn.close()
         return
 
-    # 2. Tải text từ ViX-Ray
-    max_reports = min(len(studies) + 20, 200)  # tải dư 20 phòng trống
-    reports = download_vixray_texts(max_reports=max_reports)
+    # Count modalities
+    chest_count = sum(1 for s in studies if s["modality"] == "CR")
+    brain_count = sum(1 for s in studies if s["modality"] == "CT")
+    print(f"[DB] Chest (CR): {chest_count}, Brain (CT): {brain_count}")
 
-    if not reports:
-        print("[ERROR] Không tải được báo cáo từ ViX-Ray")
+    # Download
+    max_dl = min(len(studies) + 100, 600)
+    chest_reps, brain_reps, other_reps = download_reports(max_reports=max_dl)
+
+    if not chest_reps and not brain_reps and not other_reps:
+        print("[ERROR] Khong tai duoc bao cao")
         conn.close()
         return
 
-    # 3. Seed vào DB
-    print(f"\n[2/3] Đang seed {min(len(reports), len(studies))} báo cáo vào DB...")
-    inserted = seed_reports(conn, reports, studies, doctor_ids)
+    # Seed
+    print(f"\n[2/3] Dang seed {REPORTS_TARGET} bao cao (matched by modality)...")
+    inserted = seed_reports(conn, studies, chest_reps, brain_reps, other_reps,
+                           doctor_ids, target=REPORTS_TARGET)
 
-    # 4. Verify
+    # Verify
     cur = conn.cursor(cursor_factory=RealDictCursor)
     cur.execute("SELECT COUNT(*) as total FROM diagnostic_reports")
     total = cur.fetchone()["total"]
-    cur.execute("SELECT COUNT(*) as with_embed FROM diagnostic_reports WHERE embedding IS NOT NULL")
-    with_embed = cur.fetchone()["with_embed"]
+    cur.execute("SELECT COUNT(*) as no_report FROM studies s LEFT JOIN diagnostic_reports dr ON dr.study_id = s.id WHERE dr.id IS NULL")
+    no_report = cur.fetchone()["no_report"]
     cur.close()
 
-    print(f"\n[3/3] Kết quả:")
-    print(f"  Đã insert: {inserted} báo cáo")
-    print(f"  Tổng reports trong DB: {total}")
-    print(f"  Có embedding: {with_embed}")
-    print(f"  Chưa embedding: {total - with_embed} (cần chạy embed_existing.py)")
+    print(f"\n[3/3] Ket qua:")
+    print(f"  Da insert: {inserted} bao cao")
+    print(f"  Tong reports trong DB: {total}")
+    print(f"  Studies khong co bao cao: {no_report}")
 
     conn.close()
-    print("\n[DONE] Seed hoàn tất!")
+    print("\n[DONE] Seed hoan tat!")
 
 
 if __name__ == "__main__":

@@ -16,7 +16,7 @@ from database.connection import (
     get_connection,
     release_connection,
 )
-from api import auth, worklist, dicom, report, dicom_editor, admin, search, ask, stats, export
+from api import auth, worklist, dicom, report, report_suggest, dicom_editor, admin, search, ask, stats, export, chat
 from config import ORTHANC_URL
 
 
@@ -71,12 +71,14 @@ app.include_router(auth.router)          # prefix=/api/auth (trong auth.py)
 app.include_router(worklist.router)      # prefix=/api/worklist
 app.include_router(dicom.router)         # prefix=/api/dicom
 app.include_router(report.router)        # prefix=/api/report
+app.include_router(report_suggest.router) # prefix=/api/report (AI suggest)
 app.include_router(dicom_editor.router)  # prefix=/api/editor
 app.include_router(admin.router)         # prefix=/api/admin
 app.include_router(search.router)        # prefix=/api/search (UC12-14)
 app.include_router(ask.router)           # prefix=/api/ask (UC15)
 app.include_router(stats.router)         # prefix=/api/stats (Task 1.C)
 app.include_router(export.router)        # prefix=/api/export (Task 2.12)
+app.include_router(chat.router)          # prefix=/api/chat (Chat RAG)
 
 
 # ====================== Health Check ======================

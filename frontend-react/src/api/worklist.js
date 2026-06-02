@@ -33,6 +33,7 @@ export async function getWorklist(filters = {}) {
   if (filters.modality) params.set('modality', filters.modality)
   if (filters.status)   params.set('status', filters.status)
 
+  params.set('page_size', '200')
   const qs = params.toString()
   const url = `${BASE_URL}/worklist${qs ? '?' + qs : ''}`
 

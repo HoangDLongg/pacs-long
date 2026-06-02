@@ -14,7 +14,7 @@ from typing import List, Dict
 
 logger = logging.getLogger(__name__)
 
-RERANK_ENABLED = os.getenv("RERANK_ENABLED", "true").lower() == "true"
+RERANK_ENABLED = os.getenv("RERANK_ENABLED", "false").lower() == "true"
 
 _MODEL = None
 

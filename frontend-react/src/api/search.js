@@ -40,24 +40,49 @@ export async function searchReports(query, method = 'hybrid', topK = 10) {
       query,
       method,
       top_k: topK,
-      dense_weight: 0.6,
-      sparse_weight: 0.4,
+      dense_weight: 0.75,
+      sparse_weight: 0.25,
     }),
   })
   if (!response.ok) throw new Error('Lỗi tìm kiếm')
   return response.json()
 }
 
+/** Timeout Ask (hybrid + Ollama) — tránh treo UI */
+const ASK_TIMEOUT_MS = 120000
+const ASK_SUMMARIZE_TIMEOUT_MS = 150000
+
 /**
- * UC15: NL2SQL / Hỏi đáp tự nhiên
- * POST /api/search/ask
+ * UC15: Hỏi đáp / semantic search + tóm tắt
+ * POST /api/ask
  */
-export async function askQuestion(question) {
-  const response = await fetch(`${BASE_URL}/ask`, {
-    method: 'POST',
-    headers: authHeaders(),
-    body: JSON.stringify({ question }),
-  })
-  if (!response.ok) throw new Error('Lỗi hỏi đáp')
-  return response.json()
+export async function askQuestion(
+  question,
+  { timeoutMs = ASK_TIMEOUT_MS, summarize = true } = {},
+) {
+  const effectiveTimeout = summarize ? ASK_SUMMARIZE_TIMEOUT_MS : timeoutMs
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), effectiveTimeout)
+
+  try {
+    const response = await fetch(`${BASE_URL}/ask`, {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ question, summarize }),
+      signal: controller.signal,
+    })
+    if (!response.ok) throw new Error('Lỗi hỏi đáp')
+    return response.json()
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      throw new Error(
+        summarize
+          ? 'Hết thời gian chờ Ollama (150s). Chạy: ollama serve && ollama run gemma4:e4b'
+          : 'Hết thời gian chờ tìm kiếm (120s).',
+      )
+    }
+    throw err
+  } finally {
+    clearTimeout(timer)
+  }
 }

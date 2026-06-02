@@ -5,6 +5,7 @@
 
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
+import AppIcon from '@/components/ui/AppIcon'
 
 /**
  * Menu items theo role (spec kit)
@@ -13,26 +14,50 @@ import { useAuth } from '@/hooks/useAuth'
  * Technician: Worklist
  * Patient:    My Studies
  */
+const ALL_ROLES = ['admin', 'doctor', 'technician', 'patient']
+
 const MENU_ITEMS = [
   {
     path: '/worklist',
     label: 'Worklist',
+    icon: 'worklist',
     roles: ['admin', 'doctor', 'technician'],
   },
   {
     path: '/search',
-    label: 'Tim kiem',
+    label: 'Tìm kiếm',
+    icon: 'search',
+    roles: ['admin', 'doctor'],
+  },
+  {
+    path: '/chat',
+    label: 'AI Chat',
+    icon: 'chat',
     roles: ['admin', 'doctor'],
   },
   {
     path: '/my-studies',
-    label: 'Ca cua toi',
+    label: 'Ca của tôi',
+    icon: 'studies',
     roles: ['patient'],
   },
   {
     path: '/admin',
-    label: 'Quan tri',
+    label: 'Quản trị',
+    icon: 'admin',
     roles: ['admin'],
+  },
+  {
+    path: '/help',
+    label: 'Hướng dẫn',
+    icon: 'help',
+    roles: ALL_ROLES,
+  },
+  {
+    path: '/change-password',
+    label: 'Đổi mật khẩu',
+    icon: 'password',
+    roles: ALL_ROLES,
   },
 ]
 
@@ -82,6 +107,7 @@ export default function Sidebar() {
               onClick={() => navigate(item.path)}
               id={`nav-${item.path.replace('/', '')}`}
             >
+              <AppIcon name={item.icon} className="sidebar__icon" size={18} />
               <span className="sidebar__label">{item.label}</span>
             </button>
           )
@@ -99,10 +125,11 @@ export default function Sidebar() {
         </div>
         <button
           id="btn-logout"
-          className="btn btn-secondary btn-block"
+          className="btn btn-secondary btn-block sidebar__logout"
           onClick={handleLogout}
         >
-          Dang xuat
+          <AppIcon name="logout" size={16} />
+          Đăng xuất
         </button>
       </div>
 

@@ -27,8 +27,10 @@ if BM25_AVAILABLE:
 
 logger = logging.getLogger(__name__)
 
-# Threshold: score < 70% → không trùng, loại khỏi kết quả
-MIN_SIMILARITY_THRESHOLD = 0.70
+# Threshold: score < 40% → không trùng, loại khỏi kết quả
+# Fine-tuned e5-large-medical-vn cho sim ~0.48-0.65 cho queries liên quan
+# (thấp hơn model gốc do vector space đã shift sau fine-tuning)
+MIN_SIMILARITY_THRESHOLD = 0.40
 
 
 # ============================================================
@@ -48,19 +50,19 @@ def keyword_search(query: str, limit: int = 10) -> List[Dict]:
     try:
         pattern = f"%{query.strip()}%"
         cursor.execute("""
-            SELECT r.id AS report_id, r.study_id, r.findings, r.conclusion,
+            SELECT r.id AS report_id, s.id AS study_id, r.findings, r.conclusion,
                    r.recommendation, r.report_date,
                    s.modality, s.study_date, s.description AS study_description,
                    s.orthanc_id,
                    p.full_name AS patient_name, p.patient_id AS patient_code
-            FROM diagnostic_reports r
-            JOIN studies s ON r.study_id = s.id
+            FROM studies s
             JOIN patients p ON s.patient_id = p.id
+            LEFT JOIN diagnostic_reports r ON r.study_id = s.id
             WHERE r.findings ILIKE %s
                OR r.conclusion ILIKE %s
                OR p.full_name ILIKE %s
                OR p.patient_id ILIKE %s
-            ORDER BY r.report_date DESC
+            ORDER BY s.study_date DESC NULLS LAST
             LIMIT %s
         """, (pattern, pattern, pattern, pattern, limit))
 
@@ -93,17 +95,17 @@ def patient_search(name: str, limit: int = 20) -> List[Dict]:
     try:
         pattern = f"%{name.strip()}%"
         cursor.execute("""
-            SELECT r.id AS report_id, r.study_id, r.findings, r.conclusion,
+            SELECT r.id AS report_id, s.id AS study_id, r.findings, r.conclusion,
                    r.recommendation, r.report_date,
                    s.modality, s.study_date, s.description AS study_description,
                    s.orthanc_id,
                    p.full_name AS patient_name, p.patient_id AS patient_code
-            FROM diagnostic_reports r
-            JOIN studies s ON r.study_id = s.id
+            FROM studies s
             JOIN patients p ON s.patient_id = p.id
+            LEFT JOIN diagnostic_reports r ON r.study_id = s.id
             WHERE p.full_name ILIKE %s
                OR p.patient_id ILIKE %s
-            ORDER BY p.full_name, r.report_date DESC
+            ORDER BY p.full_name, s.study_date DESC NULLS LAST
             LIMIT %s
         """, (pattern, pattern, limit))
 
@@ -123,10 +125,16 @@ def patient_search(name: str, limit: int = 20) -> List[Dict]:
 # UC13: Dense Search (pgvector cosine similarity)
 # ============================================================
 
-def dense_search(query: str, top_k: int = 10) -> List[Dict]:
+def dense_search(
+    query: str,
+    top_k: int = 10,
+    min_score: Optional[float] = MIN_SIMILARITY_THRESHOLD,
+) -> List[Dict]:
     """
     Tìm kiếm ngữ nghĩa bằng e5-large + pgvector.
     Spec UC13: encode query → cosine similarity → top-K
+
+    min_score: ngưỡng lọc (None hoặc 0 = không lọc, dùng cho hiển thị trong hybrid)
     """
     if not query or not query.strip():
         return []
@@ -159,16 +167,46 @@ def dense_search(query: str, top_k: int = 10) -> List[Dict]:
         for row in cursor.fetchall():
             d = dict(row)
             score = round(float(d.pop("similarity_score", 0)), 4)
-            # Threshold: < 70% coi như không trùng
-            if score < MIN_SIMILARITY_THRESHOLD:
+            if min_score is not None and score < min_score:
                 continue
             d["score"] = score
             d["method"] = "dense"
             results.append(d)
 
-        logger.info(f"[Dense] query='{query[:30]}' → {len(results)} results (>={MIN_SIMILARITY_THRESHOLD}), top_score={results[0]['score'] if results else 0}")
+        logger.info(
+            f"[Dense] query='{query[:30]}' → {len(results)} results"
+            + (f" (>={min_score})" if min_score is not None else " (no threshold)")
+            + f", top_score={results[0]['score'] if results else 0}"
+        )
         return results
 
+    finally:
+        cursor.close()
+        release_connection(conn)
+
+
+def _dense_scores_for_reports(query: str, report_ids: List[int]) -> Dict[int, float]:
+    """Cosine similarity cho report cụ thể — chỉ để hiển thị dense_score trên UI."""
+    if not query or not query.strip() or not report_ids:
+        return {}
+
+    query_vector = EmbeddingModel.encode_query(query)
+    if not query_vector:
+        return {}
+
+    conn = get_connection()
+    cursor = conn.cursor(cursor_factory=RealDictCursor)
+    try:
+        cursor.execute("""
+            SELECT r.id AS report_id,
+                   1 - (r.embedding <=> %s::vector) AS similarity_score
+            FROM diagnostic_reports r
+            WHERE r.id = ANY(%s) AND r.embedding IS NOT NULL
+        """, (str(query_vector), report_ids))
+        return {
+            row["report_id"]: round(float(row["similarity_score"]), 4)
+            for row in cursor.fetchall()
+        }
     finally:
         cursor.close()
         release_connection(conn)
@@ -384,6 +422,14 @@ def hybrid_search(
             use_reranker = False
 
     search_text = (filters.remaining_text if (filters and filters.remaining_text) else query) or query
+
+    # Short queries (≤3 tokens): boost BM25 — "u gan", "sỏi thận" match keyword better than dense
+    if dense_weight == 0.75 and sparse_weight == 0.25:
+        n_tokens = len(tokenize_vietnamese(search_text))
+        if n_tokens <= 3:
+            dense_weight, sparse_weight = 0.5, 0.5
+            logger.info(f"[Hybrid] short query ({n_tokens} tokens) → dense/sparse=0.5/0.5")
+
     has_active_filter = bool(
         filters and (filters.modality or filters.date_from or filters.date_to or filters.status)
     )
@@ -404,10 +450,14 @@ def hybrid_search(
 
     # 1+2. Retrieve dense + sparse for each variant; dedupe keeping max score
     dense_by_id: Dict = {}
+    dense_raw_scores: Dict[int, float] = {}
     sparse_by_id: Dict = {}
     for variant in queries_to_run:
-        for d in dense_search(variant, top_k=retrieve_k):
+        for d in dense_search(variant, top_k=retrieve_k, min_score=None):
             d_id = d["report_id"]
+            dense_raw_scores[d_id] = max(dense_raw_scores.get(d_id, 0), d.get("score", 0))
+            if d.get("score", 0) < MIN_SIMILARITY_THRESHOLD:
+                continue
             if d_id not in dense_by_id or d.get("score", 0) > dense_by_id[d_id].get("score", 0):
                 dense_by_id[d_id] = d
         for s in sparse_search(variant, top_k=retrieve_k):
@@ -443,7 +493,10 @@ def hybrid_search(
     results = []
     for doc_id, rrf_score in ranked:
         doc = doc_map[doc_id].copy()
-        dense_score = next((d["score"] for d in dense_results if d["report_id"] == doc_id), 0)
+        dense_score = dense_raw_scores.get(
+            doc_id,
+            next((d["score"] for d in dense_results if d["report_id"] == doc_id), 0),
+        )
         sparse_score = next((d["score"] for d in sparse_results if d["report_id"] == doc_id), 0)
 
         # Weighted score (pattern 6805) — normalize khi 1 component rỗng
@@ -462,8 +515,8 @@ def hybrid_search(
         else:
             weighted_score = 0
 
-        # Threshold: dense < 70% → loại (không đủ liên quan về ngữ nghĩa)
-        if dense_score < MIN_SIMILARITY_THRESHOLD and sparse_score < 0.3:
+        # Threshold: dense < 40% VÀ sparse < 15% → loại (không đủ liên quan)
+        if dense_score < MIN_SIMILARITY_THRESHOLD and sparse_score < 0.15:
             continue
 
         doc["score"] = weighted_score
@@ -471,6 +524,14 @@ def hybrid_search(
         doc["dense_score"] = dense_score
         doc["sparse_score"] = sparse_score
         results.append(doc)
+
+    # Báo cáo chỉ vào qua BM25 (ngoài top-K dense) — bổ sung sim thật để UI không hiện 0% gây hiểu nhầm
+    missing_dense = [r["report_id"] for r in results if r.get("dense_score", 0) == 0]
+    if missing_dense:
+        extra_dense = _dense_scores_for_reports(search_text, missing_dense)
+        for r in results:
+            if r.get("dense_score", 0) == 0 and r["report_id"] in extra_dense:
+                r["dense_score"] = extra_dense[r["report_id"]]
 
     # Re-sort by weighted score
     results.sort(key=lambda x: x["score"], reverse=True)
@@ -501,3 +562,59 @@ def hybrid_search(
         f"variants={len(queries_to_run)}, filtered={has_active_filter}, reranked={use_reranker})"
     )
     return results
+
+
+# ============================================================
+# Document Search (Uploaded files via RAG pipeline)
+# ============================================================
+
+def search_uploaded_documents(
+    query: str,
+    top_k: int = 5,
+    min_score: float = 0.4,
+) -> List[Dict]:
+    """
+    Search uploaded document chunks bằng dense embedding.
+    
+    Args:
+        query: User query
+        top_k: Số kết quả
+        min_score: Ngưỡng similarity
+        
+    Returns:
+        List document chunks matching query
+    """
+    if not query or not query.strip():
+        return []
+    
+    try:
+        from core.document_ingestion import search_document_chunks
+    except ImportError:
+        logger.warning("Document ingestion module not available")
+        return []
+    
+    query_vector = EmbeddingModel.encode_query(query)
+    if not query_vector:
+        return []
+    
+    results = search_document_chunks(
+        query_embedding=query_vector,
+        top_k=top_k,
+        min_similarity=min_score,
+    )
+    
+    # Normalize format
+    formatted = []
+    for r in results:
+        formatted.append({
+            "source": "uploaded_document",
+            "filename": r.get("filename", ""),
+            "file_type": r.get("file_type", ""),
+            "chunk_text": r.get("chunk_text", ""),
+            "chunk_index": r.get("chunk_index", 0),
+            "score": round(float(r.get("similarity", 0)), 4),
+            "method": "document_dense",
+        })
+    
+    logger.info(f"[DocSearch] query='{query[:30]}' → {len(formatted)} chunks")
+    return formatted

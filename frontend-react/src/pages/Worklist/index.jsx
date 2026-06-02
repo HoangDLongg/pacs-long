@@ -13,8 +13,9 @@ import StatCard    from '@/components/shared/StatCard'
 import StatusBadge from '@/components/shared/StatusBadge'
 import FilterBar   from '@/components/shared/FilterBar'
 import UploadZone  from '@/components/shared/UploadZone'
+import AppIcon from '@/components/ui/AppIcon'
 
-const PAGE_SIZE = 15
+const PAGE_SIZE = 25
 
 export default function WorklistPage() {
   const { user } = useAuth()
@@ -107,6 +108,7 @@ export default function WorklistPage() {
             onClick={() => navigate(`/compare/${compareIds[0]}/${compareIds[1]}`)}
             style={{ marginLeft: 'auto' }}
           >
+            <AppIcon name="compare" size={16} />
             So sánh 2 ca
           </button>
         )}
@@ -142,6 +144,7 @@ export default function WorklistPage() {
             onClick={() => setShowUpload(!showUpload)}
             id="btn-toggle-upload"
           >
+            <AppIcon name={showUpload ? 'close' : 'upload'} size={16} />
             {showUpload ? 'Đóng' : 'Upload DICOM'}
           </button>
           {showUpload && (
@@ -205,12 +208,14 @@ export default function WorklistPage() {
                         className="data-table__btn data-table__btn--primary"
                         onClick={() => navigate(`/viewer/${study.id}`)}
                       >
+                        <AppIcon name="view" size={14} />
                         Xem
                       </button>
                       <button
                         className="data-table__btn"
                         onClick={() => navigate(`/report/${study.id}`)}
                       >
+                        <AppIcon name="report" size={14} />
                         Báo cáo
                       </button>
                     </div>

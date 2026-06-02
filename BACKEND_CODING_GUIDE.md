@@ -22,16 +22,21 @@ fastapi==0.111.0
 uvicorn[standard]==0.30.1
 psycopg2-binary==2.9.9
 pgvector==0.2.5
+sqlalchemy==2.0.30
 python-jose[cryptography]==3.3.0
 passlib[bcrypt]==1.7.4
+bcrypt==4.1.3
 pydicom==2.4.4
 requests==2.32.3
 python-multipart==0.0.9
 python-dotenv==1.0.1
 reportlab==4.2.0
-FlagEmbedding==1.2.10
-torch==2.3.0
-Pillow==10.3.0
+slowapi>=0.1.9
+# RAG Engine
+sentence-transformers>=2.7.0
+rank-bm25>=0.2.2
+numpy>=1.26.0
+google-generativeai>=0.7.0
 ```
 
 **Sau khi tạo, chạy**:
@@ -403,18 +408,22 @@ tech.mai  / tech123    → role: technician
 
 ---
 
-# NGÀY 2: RAG Engine (8 files, ~6-8 giờ)
+# NGÀY 2: RAG Engine (12 files, ~8-10 giờ)
 
 | # | File | Mục đích | Thời gian |
 |---|---|---|---|
-| 15 | core/embeddings.py | Load BGE-M3, encode text → vector 1024d | 30 phút |
+| 15 | core/embeddings.py | Load e5-large-medical-vn, encode text → vector 1024d + BM25 + diacritics | 30 phút |
 | 16 | core/rag_engine.py | Dense search (pgvector) + BM25 + Hybrid + RRF | 90 phút |
-| 17 | core/nl2sql_engine.py | Câu hỏi → SQL (Rule-based + Ollama) | 60 phút |
-| 18 | core/query_router.py | Phân loại câu hỏi: STRUCTURED / SEMANTIC / HYBRID | 30 phút |
-| 19 | core/answer_generator.py | Tổng hợp câu trả lời text từ kết quả | 30 phút |
-| 20 | api/search.py | Keyword + Dense + Hybrid search API | 30 phút |
-| 21 | api/ask.py | NL2SQL unified endpoint (POST /api/ask) | 30 phút |
-| 22 | api/patient_portal.py | GET /api/my-studies (patient xem ca của mình) | 20 phút |
+| 17 | core/rag_generator.py | LLM summarize + citation extraction + validation | 60 phút |
+| 18 | core/query_router.py | Phân loại câu hỏi: PATIENT_LOOKUP / SEMANTIC (2 intents) | 30 phút |
+| 19 | core/rag_safety.py | Từ chối câu hỏi chẩn đoán/điều trị (regex patterns) | 20 phút |
+| 20 | core/grounding.py | Hallucination guard (keyword/embedding check) | 20 phút |
+| 21 | core/query_parser.py | Parse metadata filters (modality/date/status) | 20 phút |
+| 22 | core/query_rewriter.py | Synonym expansion + LLM multi-query rewriting | 20 phút |
+| 23 | core/reranker.py | Cross-encoder reranking (optional, CPU-heavy) | 15 phút |
+| 24 | api/search.py | Keyword + Dense + Hybrid search API | 30 phút |
+| 25 | api/ask.py | RAG hỏi đáp endpoint (POST /api/ask) | 30 phút |
+| 26 | core/nl2sql_engine.py | [DEPRECATED] NL → SQL (gated behind flag) | — |
 
 > Chi tiết ngày 2 sẽ được viết khi xong ngày 1.
 
@@ -440,15 +449,18 @@ tech.mai  / tech123    → role: technician
 - [ ] ★ TEST: Login thành công qua Swagger UI
 
 ## Ngày 2
-- [ ] File 15: core/embeddings.py
-- [ ] File 16: core/rag_engine.py
-- [ ] File 17: core/nl2sql_engine.py
-- [ ] File 18: core/query_router.py
-- [ ] File 19: core/answer_generator.py
-- [ ] File 20: api/search.py
-- [ ] File 21: api/ask.py
-- [ ] File 22: api/patient_portal.py
-- [ ] ★ TEST: Hỏi "Bao nhiêu ca CT?" → nhận câu trả lời
+- [ ] File 15: core/embeddings.py (e5-large-medical-vn + BM25 + diacritics)
+- [ ] File 16: core/rag_engine.py (Dense + Hybrid + Patient search)
+- [ ] File 17: core/rag_generator.py (LLM summarize + citation)
+- [ ] File 18: core/query_router.py (2-intent classifier)
+- [ ] File 19: core/rag_safety.py (Refusal logic)
+- [ ] File 20: core/grounding.py (Hallucination guard)
+- [ ] File 21: core/query_parser.py (Metadata filter)
+- [ ] File 22: core/query_rewriter.py (Synonym expansion)
+- [ ] File 23: core/reranker.py (Cross-encoder)
+- [ ] File 24: api/search.py
+- [ ] File 25: api/ask.py (RAG pipeline)
+- [ ] ★ TEST: Hỏi "tổn thương phổi" → nhận câu trả lời với citation
 
 ---
 

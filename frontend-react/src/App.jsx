@@ -21,6 +21,7 @@ import AdminPage       from '@/pages/Admin/index'
 import ComparePage     from '@/pages/Compare/index'
 import HelpPage        from '@/pages/Help/index'
 import ChangePasswordPage from '@/pages/ChangePassword/index'
+import ChatPage           from '@/pages/Chat/index'
 
 /**
  * ProtectedRoute — redirect /login nếu chưa đăng nhập
@@ -84,6 +85,16 @@ export default function App() {
             element={
               <RoleGuard roles={['admin', 'doctor']}>
                 <SearchPage />
+              </RoleGuard>
+            }
+          />
+
+          {/* Chat — admin, doctor */}
+          <Route
+            path="/chat"
+            element={
+              <RoleGuard roles={['admin', 'doctor']}>
+                <ChatPage />
               </RoleGuard>
             }
           />

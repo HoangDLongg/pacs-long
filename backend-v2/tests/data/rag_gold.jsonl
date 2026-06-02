@@ -1,25 +1,25 @@
-{"id": "RAG001", "query": "tổn thương phổi dạng nốt", "relevant_report_ids": [], "tags": ["medical_vn", "anatomy_lung"]}
-{"id": "RAG002", "query": "viêm phổi", "relevant_report_ids": [], "tags": ["medical_vn", "pneumonia"]}
-{"id": "RAG003", "query": "tràn dịch màng phổi", "relevant_report_ids": [], "tags": ["medical_vn", "pleural_effusion"]}
-{"id": "RAG004", "query": "u gan", "relevant_report_ids": [], "tags": ["medical_vn", "liver_mass"]}
-{"id": "RAG005", "query": "nhồi máu não", "relevant_report_ids": [], "tags": ["medical_vn", "stroke"]}
-{"id": "RAG006", "query": "gãy xương đùi", "relevant_report_ids": [], "tags": ["medical_vn", "fracture"]}
-{"id": "RAG007", "query": "hẹp động mạch vành", "relevant_report_ids": [], "tags": ["medical_vn", "coronary"]}
-{"id": "RAG008", "query": "xuất huyết não", "relevant_report_ids": [], "tags": ["medical_vn", "hemorrhage"]}
-{"id": "RAG009", "query": "di căn xương", "relevant_report_ids": [], "tags": ["medical_vn", "bone_met"]}
-{"id": "RAG010", "query": "sỏi thận", "relevant_report_ids": [], "tags": ["medical_vn", "renal_calculus"]}
-{"id": "RAG011", "query": "xẹp phổi", "relevant_report_ids": [], "tags": ["medical_vn", "atelectasis"]}
-{"id": "RAG012", "query": "đau ngực", "relevant_report_ids": [], "tags": ["symptom", "chest"]}
-{"id": "RAG013", "query": "u tuyến tiền liệt", "relevant_report_ids": [], "tags": ["medical_vn", "prostate"]}
-{"id": "RAG014", "query": "nodule lung", "relevant_report_ids": [], "tags": ["medical_en", "lung"]}
-{"id": "RAG015", "query": "chest pneumonia", "relevant_report_ids": [], "tags": ["medical_en", "lung"]}
-{"id": "RAG016", "query": "hemorrhage brain", "relevant_report_ids": [], "tags": ["medical_en", "brain"]}
-{"id": "RAG017", "query": "lesion liver", "relevant_report_ids": [], "tags": ["medical_en", "liver"]}
-{"id": "RAG018", "query": "chẩn đoán xơ gan", "relevant_report_ids": [], "tags": ["medical_vn", "cirrhosis"]}
-{"id": "RAG019", "query": "ca tương tự viêm phổi", "relevant_report_ids": [], "tags": ["similar", "pneumonia"]}
-{"id": "RAG020", "query": "nốt phổi nghi ác tính", "relevant_report_ids": [], "tags": ["medical_vn", "malignant"]}
-{"id": "RAG021", "query": "tổn thương gan dạng nốt", "relevant_report_ids": [], "tags": ["medical_vn", "liver"]}
-{"id": "RAG022", "query": "phù phổi cấp", "relevant_report_ids": [], "tags": ["medical_vn", "pulmonary_edema"]}
-{"id": "RAG023", "query": "dày thành bàng quang", "relevant_report_ids": [], "tags": ["medical_vn", "bladder"]}
-{"id": "RAG024", "query": "vôi hóa động mạch chủ", "relevant_report_ids": [], "tags": ["medical_vn", "calcification"]}
-{"id": "RAG025", "query": "giãn phế quản", "relevant_report_ids": [], "tags": ["medical_vn", "bronchiectasis"]}
+{"id": "RAG001", "query": "tổn thương phổi dạng nốt", "relevant_report_ids": [426, 444], "tags": ["medical_vn", "anatomy_lung"], "review_notes": "426 nốt mờ phổi; 444 nốt mờ sát màng phổi phải (CR)"}
+{"id": "RAG002", "query": "viêm phổi", "relevant_report_ids": [494, 495, 496, 497, 498, 499, 500, 501, 502], "tags": ["medical_vn", "pneumonia"], "review_notes": "seed gap pneumonia #494-502"}
+{"id": "RAG003", "query": "tràn dịch màng phổi", "relevant_report_ids": [426], "tags": ["medical_vn", "pleural_effusion"], "review_notes": "426 conclusion có tràn dịch màng phổi phải"}
+{"id": "RAG004", "query": "u gan", "relevant_report_ids": [468], "tags": ["medical_vn", "liver_mass"], "review_notes": "Nốt gan phải nghi HCC (dedup: giữ #468)"}
+{"id": "RAG005", "query": "nhồi máu não", "relevant_report_ids": [], "no_corpus_match": true, "tags": ["medical_vn", "stroke"], "review_notes": "không có report não trong corpus"}
+{"id": "RAG006", "query": "gãy xương đùi", "relevant_report_ids": [], "no_corpus_match": true, "tags": ["medical_vn", "fracture"], "review_notes": "443=gãy sườn, 479=gãy cột sống — không có đùi"}
+{"id": "RAG007", "query": "hẹp động mạch vành", "relevant_report_ids": [], "no_corpus_match": true, "tags": ["medical_vn", "coronary"], "review_notes": "không có report động mạch vành"}
+{"id": "RAG008", "query": "xuất huyết não", "relevant_report_ids": [], "no_corpus_match": true, "tags": ["medical_vn", "hemorrhage"], "review_notes": "không có report não"}
+{"id": "RAG009", "query": "di căn xương", "relevant_report_ids": [], "no_corpus_match": true, "tags": ["medical_vn", "bone_met"], "review_notes": "486/492 = di căn hạch nách vú, không phải xương"}
+{"id": "RAG010", "query": "sỏi thận", "relevant_report_ids": [470], "tags": ["medical_vn", "renal_calculus"], "review_notes": "sỏi bể thận phải (dedup: giữ #470)"}
+{"id": "RAG011", "query": "xẹp phổi", "relevant_report_ids": [503, 504, 505, 506, 494, 501], "tags": ["medical_vn", "atelectasis"], "review_notes": "503-506 atelectasis; 494/501 kèm xẹp phổi"}
+{"id": "RAG012", "query": "đau ngực", "relevant_report_ids": [], "no_corpus_match": true, "tags": ["symptom", "chest"], "review_notes": "symptom không có trong findings"}
+{"id": "RAG013", "query": "u tuyến tiền liệt", "relevant_report_ids": [], "no_corpus_match": true, "tags": ["medical_vn", "prostate"], "review_notes": "không có report tiền liệt tuyến"}
+{"id": "RAG014", "query": "nodule lung", "relevant_report_ids": [], "no_corpus_match": true, "tags": ["medical_en", "lung"], "review_notes": "corpus VN only, no EN nodule term"}
+{"id": "RAG015", "query": "chest pneumonia", "relevant_report_ids": [], "no_corpus_match": true, "tags": ["medical_en", "lung"], "review_notes": "no pneumonia term in corpus"}
+{"id": "RAG016", "query": "hemorrhage brain", "relevant_report_ids": [], "no_corpus_match": true, "tags": ["medical_en", "brain"], "review_notes": "no brain reports"}
+{"id": "RAG017", "query": "lesion liver", "relevant_report_ids": [468], "tags": ["medical_en", "liver"], "review_notes": "same HCC case as RAG004 (dedup)"}
+{"id": "RAG018", "query": "chẩn đoán xơ gan", "relevant_report_ids": [468], "tags": ["medical_vn", "cirrhosis"], "review_notes": "conclusion nền xơ gan (dedup)"}
+{"id": "RAG019", "query": "ca tương tự viêm phổi", "relevant_report_ids": [494, 495, 496, 497, 498, 499, 500, 501, 502], "tags": ["similar", "pneumonia"], "review_notes": "same pneumonia corpus as RAG002"}
+{"id": "RAG020", "query": "nốt phổi nghi ác tính", "relevant_report_ids": [], "no_corpus_match": true, "tags": ["medical_vn", "malignant"], "review_notes": "ác tính hits vú MG only, not lung"}
+{"id": "RAG021", "query": "tổn thương gan dạng nốt", "relevant_report_ids": [468], "tags": ["medical_vn", "liver"], "review_notes": "nốt gan HCC (dedup)"}
+{"id": "RAG022", "query": "phù phổi cấp", "relevant_report_ids": [], "no_corpus_match": true, "tags": ["medical_vn", "pulmonary_edema"], "review_notes": "no phù phổi term"}
+{"id": "RAG023", "query": "dày thành bàng quang", "relevant_report_ids": [], "no_corpus_match": true, "tags": ["medical_vn", "bladder"], "review_notes": "470/474 ghi bàng quang thành mỏng"}
+{"id": "RAG024", "query": "vôi hóa động mạch chủ", "relevant_report_ids": [419, 423, 432, 438, 439, 444, 449, 451, 452, 458], "tags": ["medical_vn", "calcification"], "review_notes": "ILIKE vôi hóa thành quai động mạch chủ"}
+{"id": "RAG025", "query": "giãn phế quản", "relevant_report_ids": [507, 508, 509, 510], "tags": ["medical_vn", "bronchiectasis"], "review_notes": "seed gap bronchiectasis #507-510"}

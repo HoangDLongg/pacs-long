@@ -14,6 +14,7 @@ from core.dicom_parser import DicomParser
 from core.orthanc_client import OrthancClient
 from database.connection import get_connection, release_connection
 from models.user import User
+from core.audit_logger import log_action, AuditAction
 from config import ORTHANC_URL
 
 router = APIRouter(prefix="/api/dicom", tags=["DICOM"])
@@ -108,13 +109,33 @@ async def upload_dicom(
                 patient_db_id
             ))
 
+        # 5. Extract report text từ DICOM SR hoặc burned-in text
+        report_text = DicomParser.extract_report_text(file_bytes)
+        report_created = False
+        if report_text:
+            # Lấy study_id vừa tạo
+            cursor.execute("SELECT id FROM studies WHERE study_uid = %s", (metadata["study_uid"],))
+            study_row = cursor.fetchone()
+            if study_row:
+                study_db_id = study_row["id"]
+                # Tạo report nếu chưa có
+                cursor.execute("SELECT id FROM reports WHERE study_id = %s", (study_db_id,))
+                if not cursor.fetchone():
+                    cursor.execute("""
+                        INSERT INTO reports (study_id, findings, conclusion, doctor_id)
+                        VALUES (%s, %s, %s, %s)
+                    """, (study_db_id, report_text, "", current_user.id))
+                    report_created = True
+
         conn.commit()
         return {
             "status": "success",
             "message": f"Uploaded {file.filename}",
             "patient_id": metadata["patient_id"],
             "study_uid": metadata["study_uid"],
-            "orthanc_id": orthanc_study_id
+            "orthanc_id": orthanc_study_id,
+            "report_extracted": report_created,
+            "report_text_length": len(report_text) if report_text else 0,
         }
 
     except HTTPException:

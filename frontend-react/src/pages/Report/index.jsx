@@ -8,7 +8,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
-import { getReport, createReport, updateReport, exportPdf } from '@/api/report'
+import { getReport, createReport, updateReport, exportPdf, suggestReport } from '@/api/report'
 import { getStudyDetail } from '@/api/worklist'
 
 export default function ReportPage() {
@@ -37,6 +37,12 @@ export default function ReportPage() {
   const [exporting, setExporting] = useState(false)
 
   const [editMode,  setEditMode]  = useState(false)   // bắt đầu read, bấm Edit mới cho edit
+
+  // AI Suggest state
+  const [suggesting,    setSuggesting]    = useState(false)
+  const [suggestion,    setSuggestion]    = useState(null) // { findings_suggestion, conclusion_suggestion, similar_reports, model, source }
+  const [suggestErr,    setSuggestErr]    = useState(null)
+  const [showSimilar,   setShowSimilar]   = useState(false)
 
   // Task 3.7: Autosave draft
   const [draftBanner, setDraftBanner] = useState(false)  // hiện banner khôi phục
@@ -172,6 +178,35 @@ export default function ReportPage() {
       setExporting(false)
     }
   }, [studyId, study])
+
+  // ---- AI Suggest ----
+  const handleSuggest = useCallback(async () => {
+    setSuggesting(true)
+    setSuggestErr(null)
+    setSuggestion(null)
+    try {
+      const result = await suggestReport(
+        studyId,
+        study?.modality || '',
+        study?.description || '',
+      )
+      setSuggestion(result)
+    } catch (err) {
+      setSuggestErr(err.message)
+    } finally {
+      setSuggesting(false)
+    }
+  }, [studyId, study])
+
+  // Apply suggestion — APPEND mode (bác sĩ là core)
+  const handleApply = useCallback((field, text) => {
+    if (!text) return
+    if (field === 'findings') {
+      setFindings(prev => prev.trim() ? `${prev}\n\n${text}` : text)
+    } else if (field === 'conclusion') {
+      setConclusion(prev => prev.trim() ? `${prev}\n\n${text}` : text)
+    }
+  }, [])
 
   // ---- Status badge ----
   const statusClass = {
@@ -339,6 +374,105 @@ export default function ReportPage() {
               <p className="report-edit__notice">
                 Ca này chưa có báo cáo. Điền vào form để tạo mới.
               </p>
+            )}
+
+            {/* AI Suggest Button */}
+            <div className="ai-suggest-trigger">
+              <button
+                type="button"
+                className="btn btn--ai-suggest"
+                onClick={handleSuggest}
+                disabled={suggesting}
+              >
+                {suggesting ? (
+                  <><span className="ai-suggest-spinner" /> Đang gợi ý...</>
+                ) : (
+                  <><span className="ai-suggest-icon">✨</span> Gợi ý AI</>
+                )}
+              </button>
+              <span className="ai-suggest-hint">AI tham khảo báo cáo tương tự để gợi ý mẫu</span>
+            </div>
+
+            {/* AI Suggest Error */}
+            {suggestErr && (
+              <div className="alert alert--error">
+                {suggestErr}
+                <button className="alert__close" onClick={() => setSuggestErr(null)}>×</button>
+              </div>
+            )}
+
+            {/* AI Suggest Panel */}
+            {suggestion && (
+              <div className="ai-suggest-panel">
+                <div className="ai-suggest-panel__header">
+                  <span className="ai-suggest-panel__title">✨ Gợi ý từ AI</span>
+                  <div className="ai-suggest-panel__badges">
+                    {suggestion.model && (
+                      <span className="ai-suggest-badge ai-suggest-badge--model">{suggestion.model}</span>
+                    )}
+                    <span className={`ai-suggest-badge ai-suggest-badge--${suggestion.source}`}>
+                      {suggestion.source === 'rag_llm' ? 'LLM' : suggestion.source === 'rag_template' ? 'Template' : 'N/A'}
+                    </span>
+                  </div>
+                  <button className="ai-suggest-panel__close" onClick={() => setSuggestion(null)}>×</button>
+                </div>
+
+                {suggestion.findings_suggestion && (
+                  <div className="ai-suggest-section">
+                    <div className="ai-suggest-section__header">
+                      <span className="ai-suggest-section__label">Kết quả gợi ý</span>
+                      <button
+                        className="btn btn--sm btn--ai-apply"
+                        onClick={() => handleApply('findings', suggestion.findings_suggestion)}
+                      >+ Nối thêm</button>
+                    </div>
+                    <pre className="ai-suggest-section__content">{suggestion.findings_suggestion}</pre>
+                  </div>
+                )}
+
+                {suggestion.conclusion_suggestion && (
+                  <div className="ai-suggest-section">
+                    <div className="ai-suggest-section__header">
+                      <span className="ai-suggest-section__label">Kết luận gợi ý</span>
+                      <button
+                        className="btn btn--sm btn--ai-apply"
+                        onClick={() => handleApply('conclusion', suggestion.conclusion_suggestion)}
+                      >+ Nối thêm</button>
+                    </div>
+                    <pre className="ai-suggest-section__content">{suggestion.conclusion_suggestion}</pre>
+                  </div>
+                )}
+
+                {suggestion.similar_reports?.length > 0 && (
+                  <div className="ai-suggest-similar">
+                    <button
+                      className="ai-suggest-similar__toggle"
+                      onClick={() => setShowSimilar(v => !v)}
+                    >
+                      {showSimilar ? '▾' : '▸'} Báo cáo tương tự ({suggestion.similar_reports.length})
+                    </button>
+                    {showSimilar && (
+                      <div className="ai-suggest-similar__list">
+                        {suggestion.similar_reports.map((r, i) => (
+                          <div key={r.report_id || i} className="ai-suggest-similar__item">
+                            <div className="ai-suggest-similar__meta">
+                              <span>#{r.report_id}</span>
+                              <span>{r.patient_name}</span>
+                              <span>{r.modality}</span>
+                              <span>{Math.round((r.score || 0) * 100)}%</span>
+                            </div>
+                            <p className="ai-suggest-similar__conclusion">{r.conclusion}</p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {!suggestion.findings_suggestion && !suggestion.conclusion_suggestion && (
+                  <p className="ai-suggest-panel__empty">Không tìm thấy báo cáo tương tự để gợi ý.</p>
+                )}
+              </div>
             )}
 
             <div className="form-group">

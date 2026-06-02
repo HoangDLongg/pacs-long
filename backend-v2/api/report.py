@@ -121,6 +121,22 @@ def create_report(
             import logging
             logging.getLogger(__name__).warning(f"Auto-embed failed for report {report_id}: {embed_err}")
 
+        # Auto-chunk report cho document RAG search
+        try:
+            from core.document_ingestion import ingest_report_text
+            full_text = f"{body.findings}\n\n{body.conclusion}"
+            if body.recommendation:
+                full_text += f"\n\n{body.recommendation}"
+            ingest_report_text(
+                report_id=report_id,
+                study_id=body.study_id,
+                text=full_text,
+                doctor_id=current_user.id,
+            )
+        except Exception as chunk_err:
+            import logging
+            logging.getLogger(__name__).warning(f"Auto-chunk failed for report {report_id}: {chunk_err}")
+
         conn.commit()
         return {"id": report_id, "message": "Tạo báo cáo thành công"}
 
@@ -174,6 +190,32 @@ def update_report(
         except Exception as embed_err:
             import logging
             logging.getLogger(__name__).warning(f"Re-embed failed for report {report_id}: {embed_err}")
+
+        # Re-ingest document chunks khi update report
+        try:
+            from core.document_ingestion import ingest_report_text
+            # Xóa chunks cũ
+            cursor.execute("""
+                DELETE FROM rag_document_chunks 
+                WHERE document_id IN (
+                    SELECT id FROM rag_documents WHERE filename LIKE %s
+                )
+            """, (f"report_{report_id}_%",))
+            cursor.execute("DELETE FROM rag_documents WHERE filename LIKE %s", (f"report_{report_id}_%",))
+            
+            # Ingest lại
+            full_text = f"{body.findings}\n\n{body.conclusion}"
+            if body.recommendation:
+                full_text += f"\n\n{body.recommendation}"
+            ingest_report_text(
+                report_id=report_id,
+                study_id=body.study_id,
+                text=full_text,
+                doctor_id=current_user.id,
+            )
+        except Exception as chunk_err:
+            import logging
+            logging.getLogger(__name__).warning(f"Re-chunk failed for report {report_id}: {chunk_err}")
 
         conn.commit()
         return {"message": "Cập nhật báo cáo thành công"}
@@ -236,8 +278,12 @@ def export_pdf(
         from reportlab.lib.units import cm
         from reportlab.lib import colors
         from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, HRFlowable
-        from reportlab.pdfbase import pdfmetrics
-        from reportlab.pdfbase.ttfonts import TTFont
+
+        # Đăng ký font Unicode cho tiếng Việt
+        from core.pdf_fonts import register_reportlab_fonts
+        font_info = register_reportlab_fonts()
+        font_regular = font_info[0] if font_info else "Helvetica"
+        font_bold = font_info[1] if font_info else "Helvetica-Bold"
 
         buffer = BytesIO()
         doc = SimpleDocTemplate(buffer, pagesize=A4,
@@ -245,6 +291,13 @@ def export_pdf(
                                 topMargin=2*cm, bottomMargin=2*cm)
 
         styles = getSampleStyleSheet()
+
+        # Tùy chỉnh styles để dùng font Unicode
+        styles["Title"].fontName = font_bold
+        styles["Normal"].fontName = font_regular
+        styles["Heading1"].fontName = font_bold
+        styles["Heading2"].fontName = font_bold
+
         story = []
 
         # Header bệnh viện (spec FR-010)
@@ -269,8 +322,8 @@ def export_pdf(
         ]
         t = Table(patient_info, colWidths=[4*cm, 13*cm])
         t.setStyle(TableStyle([
-            ("FONTNAME",  (0, 0), (-1, -1), "Helvetica"),
-            ("FONTNAME",  (0, 0), (0, -1), "Helvetica-Bold"),
+            ("FONTNAME",  (0, 0), (-1, -1), font_regular),
+            ("FONTNAME",  (0, 0), (0, -1), font_bold),
             ("FONTSIZE",  (0, 0), (-1, -1), 10),
             ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
         ]))
