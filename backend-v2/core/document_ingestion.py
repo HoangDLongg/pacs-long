@@ -12,6 +12,7 @@ from typing import List, Dict, Optional
 
 from database.connection import get_connection, release_connection
 from psycopg2.extras import RealDictCursor
+from core.pipeline_logger import log_pipeline
 
 logger = logging.getLogger(__name__)
 
@@ -40,47 +41,68 @@ def ingest_document(
     Returns:
         Dict với document_id, total_chunks, message
     """
-    # 1. Extract text
-    raw_text = _extract_text(file_bytes, filename, file_type)
-    if not raw_text or len(raw_text.strip()) < 50:
-        return {
-            "success": False,
-            "message": "Không thể trích xuất đủ text từ file",
-            "document_id": None,
-            "total_chunks": 0,
+    from core.pipeline_logger import track_pipeline
+    import time
+
+    with track_pipeline("ingest", filename, file_type, user_id) as ctx:
+        # 1. Extract text
+        t0 = time.time()
+        raw_text = _extract_text(file_bytes, filename, file_type)
+        extract_ms = int((time.time() - t0) * 1000)
+
+        ocr_used = file_type == "pdf" and raw_text and len(raw_text.strip()) > 0
+        ctx["details"] = {
+            "chars_extracted": len(raw_text) if raw_text else 0,
+            "extract_ms": extract_ms,
+            "ocr_used": ocr_used,
         }
-    
-    # 2. Chunk text
-    chunks = _chunk_text(raw_text)
-    if not chunks:
-        return {
-            "success": False,
-            "message": "Không thể chia text thành chunks",
-            "document_id": None,
-            "total_chunks": 0,
-        }
-    
-    # 3. Generate embeddings
-    embeddings = _generate_embeddings(chunks)
-    
-    # 4. Store vào database
-    document_id = _store_document(
-        filename=filename,
-        file_type=file_type,
-        user_id=user_id,
-        session_id=session_id,
-        raw_text=raw_text,
-        chunks=chunks,
-        embeddings=embeddings,
-    )
-    
-    logger.info("Ingested document %s: %d chunks", filename, len(chunks))
-    
+
+        if not raw_text or len(raw_text.strip()) < 50:
+            log_pipeline("ocr", filename, file_type, "failed", user_id,
+                         details={"chars": len(raw_text) if raw_text else 0,
+                                  "reason": "insufficient_text"})
+            return {
+                "success": False,
+                "message": "Không thể trích xuất đủ text từ file",
+                "document_id": None,
+                "total_chunks": 0,
+            }
+
+        # Log OCR success nếu là PDF
+        if file_type == "pdf":
+            log_pipeline("ocr", filename, file_type, "success", user_id,
+                         details={"chars": len(raw_text), "extract_ms": extract_ms})
+
+        # 2. Chunk text (unified section-based)
+        from core.chunking import chunk_by_sections
+        from core.chunk_store import store_section_chunks
+
+        section_chunks = chunk_by_sections(raw_text)
+        if not section_chunks:
+            return {
+                "success": False,
+                "message": "Không thể chia text thành chunks",
+                "document_id": None,
+                "total_chunks": 0,
+            }
+
+        store_result = store_section_chunks(
+            section_chunks,
+            source="upload",
+            metadata_base={"filename": filename, "file_type": file_type},
+            dedupe_metadata_key="filename",
+            dedupe_metadata_value=filename,
+        )
+        ctx["details"]["chunks"] = store_result["total_chunks"]
+        ctx["details"]["embedded_chunks"] = store_result["embedded_chunks"]
+
+        logger.info("Ingested document %s: %d chunks", filename, store_result["total_chunks"])
+
     return {
         "success": True,
-        "message": f"Đã ingest {len(chunks)} chunks từ {filename}",
-        "document_id": document_id,
-        "total_chunks": len(chunks),
+        "message": f"Đã ingest {store_result['total_chunks']} chunks từ {filename}",
+        "document_id": filename,
+        "total_chunks": store_result["total_chunks"],
     }
 
 
@@ -251,48 +273,14 @@ def search_document_chunks(
     top_k: int = 5,
     min_similarity: float = 0.4,
 ) -> List[Dict]:
-    """
-    Search document chunks bằng vector similarity.
-    
-    Args:
-        query_embedding: Query embedding vector
-        top_k: Số kết quả trả về
-        min_similarity: Ngưỡng similarity tối thiểu
-        
-    Returns:
-        List các document chunks match
-    """
-    if not query_embedding:
-        return []
-    
-    conn = get_connection()
-    cursor = conn.cursor(cursor_factory=RealDictCursor)
-    
-    try:
-        embedding_str = f"[{','.join(str(x) for x in query_embedding)}]"
-        
-        cursor.execute("""
-            SELECT 
-                dc.id,
-                dc.chunk_text,
-                dc.chunk_index,
-                d.filename,
-                d.file_type,
-                1 - (dc.embedding <=> %s::vector) as similarity
-            FROM rag_document_chunks dc
-            JOIN rag_documents d ON dc.document_id = d.id
-            WHERE 1 - (dc.embedding <=> %s::vector) > %s
-            ORDER BY dc.embedding <=> %s::vector
-            LIMIT %s
-        """, (embedding_str, embedding_str, min_similarity, embedding_str, top_k))
-        
-        return cursor.fetchall()
-        
-    except Exception as e:
-        logger.error("Document chunk search failed: %s", e)
-        return []
-    finally:
-        release_connection(conn)
+    """Search section chunks in chatbot_embeddings (upload + report)."""
+    from core.chunk_store import search_section_chunks
+
+    return search_section_chunks(
+        query_embedding,
+        top_k=top_k,
+        min_similarity=min_similarity,
+    )
 
 
 def ingest_report_text(
@@ -303,64 +291,58 @@ def ingest_report_text(
 ) -> Dict:
     """
     Auto-ingest report text khi bác sĩ tạo/cập nhật báo cáo.
-    
-    Args:
-        report_id: ID của report trong diagnostic_reports
-        study_id: ID của study
-        text: Full text (findings + conclusion + recommendation)
-        doctor_id: ID bác sĩ tạo report
-        
-    Returns:
-        Dict với success, total_chunks
+    Uses same section chunking + chatbot_embeddings as PDF import.
     """
     if not text or len(text.strip()) < 50:
         return {"success": False, "total_chunks": 0}
-    
-    # Chunk text
-    chunks = _chunk_text(text)
-    if not chunks:
+
+    from core.chunking import chunk_by_sections
+    from core.chunk_store import store_section_chunks
+
+    section_chunks = chunk_by_sections(text)
+    if not section_chunks:
         return {"success": False, "total_chunks": 0}
-    
-    # Generate embeddings
-    embeddings = _generate_embeddings(chunks)
-    
-    # Store vào database
-    conn = get_connection()
-    cursor = conn.cursor(cursor_factory=RealDictCursor)
-    
+
     try:
-        # Insert document record
-        cursor.execute("""
-            INSERT INTO rag_documents (filename, file_type, user_id, total_chunks, raw_text)
-            VALUES (%s, %s, %s, %s, %s)
-            RETURNING id
-        """, (
-            f"report_{report_id}_study_{study_id}",
-            "report",
-            doctor_id,
-            len(chunks),
-            text[:10000],
-        ))
-        
-        document_id = cursor.fetchone()["id"]
-        
-        # Insert chunks
-        for i, (chunk_text, embedding) in enumerate(zip(chunks, embeddings)):
-            embedding_str = f"[{','.join(str(x) for x in embedding)}]" if embedding else None
-            
-            cursor.execute("""
-                INSERT INTO rag_document_chunks (document_id, chunk_index, chunk_text, embedding)
-                VALUES (%s, %s, %s, %s::vector)
-            """, (document_id, i, chunk_text, embedding_str))
-        
-        conn.commit()
-        logger.info("Ingested report %s: %d chunks", report_id, len(chunks))
-        
-        return {"success": True, "total_chunks": len(chunks)}
-        
+        store_result = store_section_chunks(
+            section_chunks,
+            source="report",
+            metadata_base={
+                "report_id": report_id,
+                "study_id": study_id,
+            },
+            dedupe_metadata_key="report_id",
+            dedupe_metadata_value=str(report_id),
+        )
+        logger.info("Ingested report %s: %d chunks", report_id, store_result["total_chunks"])
+
+        log_pipeline(
+            action="report_ingest",
+            filename=f"report_{report_id}",
+            file_type="report",
+            status="success",
+            user_id=doctor_id,
+            details={
+                "report_id": report_id,
+                "study_id": study_id,
+                "chunks": store_result["total_chunks"],
+                "embedded_chunks": store_result["embedded_chunks"],
+                "chars": len(text),
+            },
+        )
+
+        return {"success": True, "total_chunks": store_result["total_chunks"]}
+
     except Exception as e:
-        conn.rollback()
         logger.error("Failed to ingest report %s: %s", report_id, e)
+
+        log_pipeline(
+            action="report_ingest",
+            filename=f"report_{report_id}",
+            file_type="report",
+            status="failed",
+            user_id=doctor_id,
+            error_message=str(e),
+        )
+
         return {"success": False, "total_chunks": 0}
-    finally:
-        release_connection(conn)

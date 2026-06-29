@@ -424,11 +424,10 @@ def hybrid_search(
     search_text = (filters.remaining_text if (filters and filters.remaining_text) else query) or query
 
     # Short queries (≤3 tokens): boost BM25 — "u gan", "sỏi thận" match keyword better than dense
-    if dense_weight == 0.75 and sparse_weight == 0.25:
-        n_tokens = len(tokenize_vietnamese(search_text))
-        if n_tokens <= 3:
-            dense_weight, sparse_weight = 0.5, 0.5
-            logger.info(f"[Hybrid] short query ({n_tokens} tokens) → dense/sparse=0.5/0.5")
+    n_tokens = len(tokenize_vietnamese(search_text))
+    if n_tokens <= 3:
+        dense_weight, sparse_weight = 0.5, 0.5
+        logger.info(f"[Hybrid] short query ({n_tokens} tokens) → dense/sparse=0.5/0.5")
 
     has_active_filter = bool(
         filters and (filters.modality or filters.date_from or filters.date_to or filters.status)

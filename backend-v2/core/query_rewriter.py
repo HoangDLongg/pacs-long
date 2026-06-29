@@ -1,19 +1,22 @@
 """
-core/query_rewriter.py — Query Rewriting cho PACS++ v2
+core/query_rewriter.py — Multi-Turn Query Rewriter cho PACS++ v2
 
-Task 2.8: LLM-based query rewriting (multi-query expansion).
-Task 2.9: Medical synonym dictionary VN (integrated).
+Giải quyết bài toán: Khi chat nhiều lượt, câu hỏi tiếp nối có thể thiếu ngữ cảnh.
+Ví dụ:
+  Lượt 1: "Có ca chấn thương sọ não nào không?"
+  Lượt 2: "Bệnh nhân đó có bị xuất huyết không?"
+→ Nếu gửi nguyên câu L2 cho embedding model → kết quả sai lệch.
+→ Rewrite thành: "Bệnh nhân chấn thương sọ não có bị xuất huyết không?"
 
-"k phổi" → ["k phổi", "ung thư phổi", "carcinoma phổi"]
+Approach:
+  1. Lightweight rule-based rewrite (fast, no LLM call)
+  2. LLM-based rewrite (accurate, use Ollama) nếu rule-based không đủ
 """
 
-import json
+import re
 import logging
-from functools import lru_cache
-from pathlib import Path
-from typing import List
-
 import requests
+from typing import List, Dict, Optional
 
 import config
 
@@ -21,109 +24,301 @@ logger = logging.getLogger(__name__)
 
 
 # ============================================================
-# Task 2.9: Medical synonym dictionary VN
+# Rule-based rewrite — fast, no LLM call
 # ============================================================
 
-def _load_synonyms() -> dict:
-    """Load medical synonym dictionary."""
-    syn_path = Path(__file__).parent.parent / "config" / "medical_synonyms.json"
-    try:
-        with open(syn_path, "r", encoding="utf-8") as f:
-            return json.load(f)
-    except FileNotFoundError:
-        logger.warning(f"[Rewriter] medical_synonyms.json not found at {syn_path}")
-        return {}
+# Pronouns/demonstratives cần resolve (cả có dấu và không dấu)
+_PRONOUNS_VI = [
+    'đó', 'do', 'này', 'nay', 'kia', 'ấy', 'ay', 'nọ', 'ta', 'họ',
+    'bệnh nhân đó', 'benh nhan do', 'ca đó', 'ca do', 'ca này', 'ca nay',
+    'bệnh nhân này', 'benh nhan nay',
+    'kết quả đó', 'ket qua do', 'kết quả này', 'ket qua nay',
+    'báo cáo đó', 'bao cao do', 'báo cáo này', 'bao cao nay',
+    'người đó', 'nguoi do', 'người này', 'nguoi nay',
+    'bn đó', 'bn do', 'bn này', 'bn nay',
+    'bệnh nhân bị', 'benh nhan bi',
+]
+
+# Anaphoric patterns: "Bệnh nhân đó có bị X không?" (cả có dấu và không dấu)
+_ANAPHORIC_RE = re.compile(
+    r'^(bệnh nhân|benh nhan|bn|ca|người|nguoi|kết quả|ket qua|báo cáo|bao cao)?\s*(đó|do|này|nay|kia|ấy|ay|nọ)\s+',
+    re.IGNORECASE
+)
 
 
-_SYNONYMS = _load_synonyms()
+def _extract_topic_from_history(history: List[Dict]) -> Optional[str]:
+    """Trích xuất topic chính từ lượt chat trước.
 
-
-def expand_synonyms(query: str) -> List[str]:
-    """Expand query bằng synonym dictionary (nhanh, không cần LLM).
-
-    Args:
-        query: search query
-
-    Returns:
-        List of expanded queries (bao gồm bản gốc)
+    Tìm các keywords y khoa quan trọng trong tin nhắn user gần nhất.
     """
-    q = query.lower()
-    results = {query}
+    if not history:
+        return None
 
-    for canonical, synonyms in _SYNONYMS.items():
-        # canonical → synonym
-        if canonical in q:
-            for s in synonyms:
-                results.add(q.replace(canonical, s))
-        # synonym → canonical
-        for s in synonyms:
-            if s in q:
-                results.add(q.replace(s, canonical))
+    # Lấy tin nhắn user cuối cùng
+    last_user_msg = None
+    for msg in reversed(history):
+        if msg.get("role") == "user":
+            last_user_msg = msg.get("content", "")
+            break
 
-    expanded = list(results)[:5]
-    if len(expanded) > 1:
-        logger.info(f"[Rewriter] Synonym expansion: {query} → {expanded}")
-    return expanded
+    if not last_user_msg:
+        return None
+
+    # Medical keywords cần giữ lại (cả có dấu và không dấu)
+    medical_patterns = [
+        r'(?:chấn thương|chan thuong)\s+\S+(?:\s+\S+)?',
+        r'(?:viêm|vien)\s+\S+',
+        r'(?:gãy|gay)\s+\S+',
+        r'(?:sỏi|soi)\s+\S+',
+        r'(?:tràn dịch|tran dich)\s+\S+',
+        r'(?:xuất huyết|xuat huyet)\s*\S*',
+        r'(?:đông đặc|dong dac)\s+\S+',
+        r'(?:nhồi máu|nhoi mau)\s+\S+',
+        r'(?:di căn|di can)\s*\S*',
+        r'(?:khối u|khoi u)\s*\S*',
+        r'(?:nốt|not)\s+\S+',
+        r'(?:xẹp|xep)\s+\S+',
+        r'(?:hẹp|hep)\s+\S+',
+        r'(?:xơ gan|xo gan)',
+        r'(?:sọ não|so nao)',
+        r'(?:phổi|phoi|lung)',
+        r'(?:não|nao|brain)',
+        r'(?:gan|liver)',
+        r'(?:tim mạch|tim mach|heart)',
+        r'(?:xương|suong|bone)',
+        r'(?:thận|than|kidney)',
+    ]
+    
+    # Also try to extract patient name from assistant response
+    patient_name_pattern = re.compile(
+        r'(?:Tìm thấy|Tim thay)\s+\d+\s+bệnh nhân:\s*\n-\s*([A-Z][a-z]+(?:\s+[A-Z][a-z]+)+)',
+        re.IGNORECASE
+    )
+
+    topics = []
+    for pattern in medical_patterns:
+        matches = re.findall(pattern, last_user_msg, re.IGNORECASE)
+        topics.extend(matches)
+
+    if topics:
+        return ' '.join(topics[:3])  # Giới hạn 3 topic chính
+
+    # Try to extract patient name from assistant response
+    for msg in reversed(history):
+        if msg.get("role") == "assistant":
+            content = msg.get("content", "")
+            match = patient_name_pattern.search(content)
+            if match:
+                patient_name = match.group(1)
+                logger.info("[QueryRewrite] Extracted patient name from history: '%s'", patient_name)
+                return patient_name
+
+    return None
 
 
-# ============================================================
-# Task 2.8: LLM-based query rewriting
-# ============================================================
+def rewrite_rule_based(query: str, history: List[Dict]) -> Optional[str]:
+    """Rule-based rewrite: resolve anaphoric references bằng context từ history.
 
-REWRITE_PROMPT = """Bạn là trợ lý tìm kiếm y khoa. Viết lại câu hỏi sau thành 3 biến thể
-để tìm trong báo cáo X-quang tiếng Việt. Bao gồm:
-- Bản gốc
-- Mở rộng viết tắt (K → ung thư, BN → bệnh nhân, ...)
-- Đồng nghĩa y khoa (ung thư ↔ carcinoma ↔ ác tính)
-
-Trả về JSON: {{"variants": ["...", "...", "..."]}}
-Câu hỏi: {q}"""
-
-
-@lru_cache(maxsize=256)
-def rewrite_llm(query: str) -> List[str]:
-    """LLM-based query rewriting (cached).
-
-    Returns:
-        List of query variants including original
+    Returns: rewritten query nếu cần, None nếu query đã standalone.
     """
+    if not history:
+        return None
+
+    # Check nếu query chứa pronoun/demonstrative
+    query_lower = query.lower().strip()
+    has_pronoun = any(p in query_lower for p in _PRONOUNS_VI)
+    if not has_pronoun:
+        return None
+
+    # Extract topic từ history
+    topic = _extract_topic_from_history(history)
+    if not topic:
+        return None
+
+    # Replace anaphoric reference với topic
+    rewritten = _ANAPHORIC_RE.sub(f'{topic} ', query, count=1)
+    if rewritten != query:
+        logger.info("[QueryRewrite] Rule-based: '%s' → '%s'", query, rewritten)
+        return rewritten
+
+    # Simple replacement: "có bị X không?" → thêm topic
+    if query_lower.startswith(('có ', 'có bị ', 'có phải ')):
+        rewritten = f"{topic} {query}"
+        logger.info("[QueryRewrite] Rule-based (prepend): '%s' → '%s'", query, rewritten)
+        return rewritten
+
+    # Handle "bệnh nhân bị bệnh gì?" - prepend topic
+    if 'bệnh nhân' in query_lower or 'benh nhan' in query_lower:
+        rewritten = f"{topic} {query}"
+        logger.info("[QueryRewrite] Rule-based (patient prepend): '%s' → '%s'", query, rewritten)
+        return rewritten
+
+    return None
+
+
+# ============================================================
+# LLM-based rewrite — accurate, use Ollama
+# ============================================================
+
+_REWRITE_PROMPT = """Dựa trên lịch sử hội thoại, hãy viết lại câu hỏi mới thành một câu truy vấn y khoa độc lập (standalone query).
+
+QUY TẮC:
+1. Giữ nguyên thuật ngữ y khoa.
+2. Thay thế đại từ/chỉ dẫn ("đó", "này", "bệnh nhân đó") bằng thông tin cụ thể từ lịch sử.
+3. Chỉ output câu hỏi đã viết lại, KHÔNG giải thích.
+4. Nếu câu hỏi đã standalone (không có đại từ tham chiếu), trả về nguyên văn.
+
+{history_text}
+
+Câu hỏi mới cần viết lại: {query}
+
+Câu hỏi độc lập:"""
+
+
+def rewrite_llm(query: str, history: List[Dict]) -> Optional[str]:
+    """LLM-based rewrite: Groq → Gemini → Ollama để viết lại câu hỏi thành standalone query.
+
+    Returns: rewritten query hoặc None nếu lỗi.
+    """
+    if not history:
+        return None
+
+    # Build history text
+    history_lines = []
+    for i, msg in enumerate(history[-6:], 1):
+        role = "Bác sĩ" if msg.get("role") == "user" else "AI"
+        content = (msg.get("content", "") or "")[:200]
+        history_lines.append(f"Lượt {i} [{role}]: {content}")
+
+    history_text = "\n".join(history_lines)
+    prompt = _REWRITE_PROMPT.format(history_text=history_text, query=query)
+
+    messages = [
+        {"role": "system", "content": "Bạn là trợ lý viết lại câu hỏi y khoa."},
+        {"role": "user", "content": prompt},
+    ]
+
+    # LLM #1: Groq
+    if config.GROQ_API_KEY:
+        try:
+            resp = requests.post(
+                "https://api.groq.com/openai/v1/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {config.GROQ_API_KEY}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": config.GROQ_MODEL,
+                    "messages": messages,
+                    "temperature": 0.1,
+                    "max_tokens": 128,
+                },
+                timeout=(10, 30),
+            )
+            if resp.status_code == 200:
+                rewritten = resp.json()["choices"][0]["message"]["content"].strip()
+                if rewritten and rewritten != query:
+                    logger.info("[QueryRewrite] Groq: '%s' → '%s'", query, rewritten)
+                    return rewritten
+        except Exception as e:
+            logger.warning("[QueryRewrite] Groq failed: %s", e)
+
+    # LLM #2: Gemini
+    if config.GEMINI_API_KEY:
+        try:
+            gemini_url = (
+                f"https://generativelanguage.googleapis.com/v1beta/models/"
+                f"{config.GEMINI_MODEL}:generateContent?key={config.GEMINI_API_KEY}"
+            )
+            contents = []
+            for m in messages:
+                role = "model" if m["role"] == "assistant" else "user"
+                contents.append({"role": role, "parts": [{"text": m["content"]}]})
+            resp = requests.post(
+                gemini_url,
+                headers={"Content-Type": "application/json"},
+                json={"contents": contents, "generationConfig": {"temperature": 0.1, "maxOutputTokens": 128}},
+                timeout=(10, 30),
+            )
+            if resp.status_code == 200:
+                data = resp.json()
+                candidates = data.get("candidates", [])
+                if candidates:
+                    rewritten = candidates[0]["content"]["parts"][0]["text"].strip()
+                    if rewritten and rewritten != query:
+                        logger.info("[QueryRewrite] Gemini: '%s' → '%s'", query, rewritten)
+                        return rewritten
+        except Exception as e:
+            logger.warning("[QueryRewrite] Gemini failed: %s", e)
+
+    # LLM #3: Ollama
+    read_timeout = min(max(int(config.OLLAMA_TIMEOUT), 30), 60)
     try:
         resp = requests.post(
             f"{config.OLLAMA_URL}/api/generate",
             json={
                 "model": config.OLLAMA_SUMMARIZE_MODEL,
-                "format": "json",
-                "prompt": REWRITE_PROMPT.format(q=query),
+                "prompt": prompt,
                 "stream": False,
+                "options": {"temperature": 0.1, "num_predict": 128, "top_p": 0.9},
             },
-            timeout=10,
+            timeout=(10, read_timeout),
         )
         if resp.status_code == 200:
-            data = json.loads(resp.json().get("response", "{}"))
-            variants = data.get("variants", [])
-            result = [query] + [v for v in variants[:2] if v != query]
-            logger.info(f"[Rewriter] LLM rewrite: {query} → {result}")
-            return result
+            rewritten = resp.json().get("response", "").strip()
+            if rewritten and rewritten != query:
+                logger.info("[QueryRewrite] Ollama: '%s' → '%s'", query, rewritten)
+                return rewritten
     except Exception as e:
-        logger.warning(f"[Rewriter] LLM rewrite failed: {e}")
+        logger.warning("[QueryRewrite] Ollama failed: %s", e)
 
-    return [query]
+    return None
 
 
-def rewrite(query: str, use_llm: bool = True) -> List[str]:
-    """Full query rewriting: synonyms first (free), then LLM (if enabled).
+# ============================================================
+# Public API
+# ============================================================
+
+def rewrite_query(query: str, history: List[Dict]) -> str:
+    """Rewrite multi-turn query thành standalone query.
+
+    Pipeline:
+      1. Check nếu query đã standalone (không có pronoun) → skip hết
+      2. Rule-based rewrite (fast, no LLM)
+      3. LLM rewrite nếu rule-based không đủ
+      4. Fallback: nguyên gốc query
 
     Args:
-        query: original search query
-        use_llm: whether to also use LLM rewriting
+        query: câu hỏi hiện tại
+        history: list of {"role": "user"|"assistant", "content": "..."}
 
     Returns:
-        Deduplicated list of query variants
+        Standalone query (đã rewrite hoặc nguyên gốc)
     """
-    variants = set(expand_synonyms(query))
+    if not history:
+        return query
 
-    if use_llm:
-        llm_variants = rewrite_llm(query)
-        variants.update(llm_variants)
+    # Chỉ rewrite nếu có > 1 turn (tức có lịch sử user messages)
+    user_turns = sum(1 for m in history if m.get("role") == "user")
+    if user_turns < 1:
+        return query
 
-    return list(variants)[:5]
+    # Quick check: nếu query không chứa pronoun/anaphoric → skip hết (tiết kiệm LLM call)
+    query_lower = query.lower().strip()
+    has_pronoun = any(p in query_lower for p in _PRONOUNS_VI)
+    if not has_pronoun:
+        logger.debug("[QueryRewrite] No pronouns detected, skipping rewrite: '%s'", query[:50])
+        return query
+
+    # 1. Rule-based (fast)
+    rule_result = rewrite_rule_based(query, history)
+    if rule_result:
+        return rule_result
+
+    # 2. LLM-based (accurate, nhưng tốn thời gian)
+    llm_result = rewrite_llm(query, history)
+    if llm_result:
+        return llm_result
+
+    # 3. Fallback
+    return query

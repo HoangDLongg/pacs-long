@@ -1,0 +1,66 @@
+<mxfile host="app.diagrams.net" agent="PACS-DATN" version="24.7.0">
+  <diagram name="Hinh 3.11 - UC05 Quan tri" id="uc05-admin">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="800" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="pool1" value="" style="swimlane;startSize=0;horizontal=0;childLayout=stackLayout;collapsible=0;container=1;" parent="1" vertex="1">
+          <mxGeometry x="40" y="40" width="760" height="420" as="geometry" />
+        </mxCell>
+        <mxCell id="lane_ad" value="Quản trị viên" style="swimlane;startSize=30;horizontal=0;collapsible=0;container=1;" parent="pool1" vertex="1">
+          <mxGeometry y="0" width="760" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="lane_sy" value="Hệ thống" style="swimlane;startSize=30;horizontal=0;collapsible=0;container=1;" parent="pool1" vertex="1">
+          <mxGeometry y="150" width="760" height="270" as="geometry" />
+        </mxCell>
+
+        <mxCell id="s1" value="" style="ellipse;fillColor=#000000;strokeColor=none;" parent="lane_ad" vertex="1">
+          <mxGeometry x="30" y="55" width="24" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="a1" value="Truy cập /admin" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" parent="lane_ad" vertex="1">
+          <mxGeometry x="80" y="45" width="120" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="a2" value="Chọn mục:&#xa;Users | DB | Pipeline | OCR" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" parent="lane_ad" vertex="1">
+          <mxGeometry x="230" y="40" width="170" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="d2" value="Chạy tác vụ&#xa;vận hành?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" parent="lane_ad" vertex="1">
+          <mxGeometry x="440" y="35" width="100" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" value="" style="ellipse;fillColor=#000000;strokeColor=#000000;strokeWidth=2;" parent="lane_ad" vertex="1">
+          <mxGeometry x="680" y="52" width="24" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="e1o" value="" style="ellipse;fillColor=none;strokeColor=#000000;strokeWidth=2;" parent="lane_ad" vertex="1">
+          <mxGeometry x="674" y="46" width="36" height="36" as="geometry" />
+        </mxCell>
+
+        <mxCell id="b1" value="Hiển thị giao diện Admin (tabs)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="lane_sy" vertex="1">
+          <mxGeometry x="80" y="35" width="200" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="b2" value="Gọi API: GET /admin/users&#xa;/db-overview /rag-pipeline..." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="lane_sy" vertex="1">
+          <mxGeometry x="230" y="100" width="220" height="55" as="geometry" />
+        </mxCell>
+        <mxCell id="b3" value="Hiển thị bảng / biểu đồ / log" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="lane_sy" vertex="1">
+          <mxGeometry x="480" y="105" width="170" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="b4" value="POST /admin/test-ocr&#xa;hoặc /run-migration" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" parent="lane_sy" vertex="1">
+          <mxGeometry x="480" y="175" width="170" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="b5" value="Hiển thị kết quả" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" parent="lane_sy" vertex="1">
+          <mxGeometry x="680" y="180" width="120" height="40" as="geometry" />
+        </mxCell>
+
+        <mxCell id="ea1" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=1;" edge="1" parent="lane_ad" source="s1" target="a1"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="cross1" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=1;dashed=1;" edge="1" parent="1" source="a1" target="b1"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="cross2" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=1;dashed=1;" edge="1" parent="1" source="b1" target="a2"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="cross3" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=1;dashed=1;" edge="1" parent="1" source="a2" target="b2"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="eb1" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=1;" edge="1" parent="lane_sy" source="b2" target="b3"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="cross4" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=1;dashed=1;" edge="1" parent="1" source="b3" target="d2"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="ed1" value="không" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=1;" edge="1" parent="lane_ad" source="d2" target="e1"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="ed2" value="có" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=1;dashed=1;" edge="1" parent="1" source="d2" target="b4"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="eb2" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=1;" edge="1" parent="lane_sy" source="b4" target="b5"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="cross5" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;html=1;dashed=1;" edge="1" parent="1" source="b5" target="e1"><mxGeometry relative="1" as="geometry" /></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

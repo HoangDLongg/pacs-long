@@ -320,17 +320,27 @@ class EmbeddingModel:
 
     @classmethod
     def get_model(cls):
-        """Lazy-load model lần đầu tiên"""
+        """Lazy-load model lần đầu tiên, fallback về intfloat/multilingual-e5-large nếu fail."""
         if cls._model is None:
             from config import EMBEDDING_MODEL
-            logger.info(f"[Embedding] Loading {EMBEDDING_MODEL} (lần đầu, mất ~30s)...")
+            from sentence_transformers import SentenceTransformer
+
+            # Thử load model chính
             try:
-                from sentence_transformers import SentenceTransformer
+                logger.info(f"[Embedding] Loading {EMBEDDING_MODEL} (lần đầu, mất ~30s)...")
                 cls._model = SentenceTransformer(EMBEDDING_MODEL)
                 logger.info(f"[Embedding] {EMBEDDING_MODEL} loaded OK")
             except Exception as e:
-                logger.error(f"[Embedding] Không thể load {EMBEDDING_MODEL}: {e}")
-                raise
+                # Fallback về bản gốc nếu model chính không tồn tại
+                fallback = "intfloat/multilingual-e5-large"
+                logger.warning(f"[Embedding] {EMBEDDING_MODEL} failed: {e}")
+                logger.info(f"[Embedding] Fallback → {fallback}")
+                try:
+                    cls._model = SentenceTransformer(fallback)
+                    logger.info(f"[Embedding] {fallback} loaded OK (fallback)")
+                except Exception as e2:
+                    logger.error(f"[Embedding] Fallback cũng failed: {e2}")
+                    raise
         return cls._model
 
     @classmethod

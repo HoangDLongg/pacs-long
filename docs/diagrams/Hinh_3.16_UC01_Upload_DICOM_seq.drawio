@@ -1,0 +1,149 @@
+<mxfile host="app.diagrams.net" agent="PACS-DATN-SEQ-v3" version="24.7.0">
+  <diagram name="Hình 3.16 - UC01 Upload DICOM" id="uc01-seq">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1250" pageHeight="711" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="outer" value="frame" style="shape=umlFrame;whiteSpace=wrap;html=1;width=120;height=30;boundedLbl=1;verticalAlign=top;align=left;spacingLeft=5;" parent="1" vertex="1">
+          <mxGeometry x="15" y="28" width="1220" height="656" as="geometry" />
+        </mxCell>
+        <mxCell id="altbox" value="alt" style="shape=umlFrame;whiteSpace=wrap;html=1;width=80;height=30;boundedLbl=1;verticalAlign=top;align=left;spacingLeft=5;" parent="1" vertex="1">
+          <mxGeometry x="28" y="215" width="1194" height="430" as="geometry" />
+        </mxCell>
+        <mxCell id="ac0" value="[File hợp lệ]" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=10;" parent="1" vertex="1">
+          <mxGeometry x="36" y="219" width="240" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="sep1" value="" style="line;strokeWidth=1;dashed=1;html=1;" parent="1" vertex="1">
+          <mxGeometry x="32" y="547" width="1186" height="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ac1" value="[Thiếu PatientID / StudyUID]" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=10;" parent="1" vertex="1">
+          <mxGeometry x="36" y="551" width="240" height="18" as="geometry" />
+        </mxCell>
+        <mxCell id="p0" value="Admin" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;" parent="1" vertex="1">
+          <mxGeometry x="40" y="42" width="30" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="p1" value="Form_UploadDicom" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;" parent="1" vertex="1">
+          <mxGeometry x="185" y="42" width="115" height="646" as="geometry" />
+        </mxCell>
+        <mxCell id="p2" value="ctrl_UploadDicom" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;" parent="1" vertex="1">
+          <mxGeometry x="330" y="42" width="115" height="646" as="geometry" />
+        </mxCell>
+        <mxCell id="p3" value="Ent_Patient" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;" parent="1" vertex="1">
+          <mxGeometry x="475" y="42" width="115" height="646" as="geometry" />
+        </mxCell>
+        <mxCell id="p4" value="Ent_Study" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;" parent="1" vertex="1">
+          <mxGeometry x="620" y="42" width="115" height="646" as="geometry" />
+        </mxCell>
+        <mxCell id="p5" value="Ent_User" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;" parent="1" vertex="1">
+          <mxGeometry x="765" y="42" width="115" height="646" as="geometry" />
+        </mxCell>
+        <mxCell id="p6" value="Ent_DicomParser" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;" parent="1" vertex="1">
+          <mxGeometry x="910" y="42" width="115" height="646" as="geometry" />
+        </mxCell>
+        <mxCell id="p7" value="Ent_OrthancClient" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;" parent="1" vertex="1">
+          <mxGeometry x="1055" y="42" width="115" height="646" as="geometry" />
+        </mxCell>
+        <mxCell id="cap" value="Hình 3.16 — Biểu đồ tuần tự: Upload DICOM (UC01)" style="text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=11;" parent="1" vertex="1">
+          <mxGeometry x="30" y="679" width="1190" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="m0" value="Chọn / kéo thả file .dcm" style="html=1;verticalAlign=bottom;endArrow=block;rounded=0;strokeWidth=1;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="97.5" y="95" as="sourcePoint" />
+            <mxPoint x="242.5" y="95" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m1" value="POST /api/dicom/upload" style="html=1;verticalAlign=bottom;endArrow=block;rounded=0;strokeWidth=1;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="242.5" y="127" as="sourcePoint" />
+            <mxPoint x="387.5" y="127" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m2" value="parse()" style="html=1;verticalAlign=bottom;endArrow=block;rounded=0;strokeWidth=1;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="387.5" y="159" as="sourcePoint" />
+            <mxPoint x="967.5" y="159" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m3" value="metadata" style="html=1;verticalAlign=bottom;endArrow=open;dashed=1;rounded=0;strokeWidth=1;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="967.5" y="191" as="sourcePoint" />
+            <mxPoint x="387.5" y="191" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m4" value="UPSERT patient" style="html=1;verticalAlign=bottom;endArrow=block;rounded=0;strokeWidth=1;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="387.5" y="233" as="sourcePoint" />
+            <mxPoint x="532.5" y="233" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m5" value="patient_id" style="html=1;verticalAlign=bottom;endArrow=open;dashed=1;rounded=0;strokeWidth=1;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="532.5" y="265" as="sourcePoint" />
+            <mxPoint x="387.5" y="265" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m6" value="upload_dicom()" style="html=1;verticalAlign=bottom;endArrow=block;rounded=0;strokeWidth=1;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="387.5" y="297" as="sourcePoint" />
+            <mxPoint x="1112.5" y="297" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m7" value="orthanc_id" style="html=1;verticalAlign=bottom;endArrow=open;dashed=1;rounded=0;strokeWidth=1;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1112.5" y="329" as="sourcePoint" />
+            <mxPoint x="387.5" y="329" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m8" value="INSERT study" style="html=1;verticalAlign=bottom;endArrow=block;rounded=0;strokeWidth=1;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="387.5" y="361" as="sourcePoint" />
+            <mxPoint x="677.5" y="361" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m9" value="study_id" style="html=1;verticalAlign=bottom;endArrow=open;dashed=1;rounded=0;strokeWidth=1;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="677.5" y="393" as="sourcePoint" />
+            <mxPoint x="387.5" y="393" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m10" value="taoTaiKhoanBN()" style="html=1;verticalAlign=bottom;endArrow=block;rounded=0;strokeWidth=1;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="387.5" y="425" as="sourcePoint" />
+            <mxPoint x="822.5" y="425" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m11" value="trả study_id" style="html=1;verticalAlign=bottom;endArrow=block;rounded=0;strokeWidth=1;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="387.5" y="457" as="sourcePoint" />
+            <mxPoint x="242.5" y="457" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m12" value="Refresh Worklist" style="html=1;verticalAlign=bottom;endArrow=block;rounded=0;strokeWidth=1;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="242.5" y="489" as="sourcePoint" />
+            <mxPoint x="97.5" y="489" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m13" value="«async» analyze_dicom_bytes()" style="html=1;verticalAlign=bottom;endArrow=block;rounded=0;strokeWidth=1;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="387.5" y="521" as="sourcePoint" />
+            <mxPoint x="387.5" y="541" as="targetPoint" />
+            <Array as="points"><mxPoint x="421.5" y="521" /><mxPoint x="421.5" y="541" /></Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m14" value="HTTP 400" style="html=1;verticalAlign=bottom;endArrow=block;rounded=0;strokeWidth=1;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="387.5" y="557" as="sourcePoint" />
+            <mxPoint x="242.5" y="557" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="m15" value="Hiển thị lỗi metadata" style="html=1;verticalAlign=bottom;endArrow=block;rounded=0;strokeWidth=1;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="242.5" y="589" as="sourcePoint" />
+            <mxPoint x="97.5" y="589" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -20,13 +20,12 @@ logger = logging.getLogger(__name__)
 # ============================================================
 
 REFUSE_PATTERNS = [
-    # Chẩn đoán
+    # Chẩn đoán — direct diagnosis requests
     r'\b(?:có|là)\s+ung thư\b',
     r'\bcó\s+ác tính\b',
-    r'\bcó\s+bị\s+(?:ung thư|bệnh|viêm|gãy|u)',
+    r'\bcó\s+phải\s+(?:ung thư|ác tính|lành tính|di căn)',
     r'\bchẩn đoán\s+(?:là|cho|của)\b',
     r'\bbệnh\s+(?:gì|là gì)\b',
-    r'\bcó\s+(?:phải|bị)\s+.*\bkhông\b',
 
     # Kê đơn / điều trị
     r'\bnên\s+(?:uống|dùng|kê)\s+thuốc',
@@ -41,7 +40,6 @@ REFUSE_PATTERNS = [
     r'\bsống\s+(?:được\s+)?bao lâu',
     r'\btiên lượng\b',
     r'\btỷ lệ\s+(?:sống|tử vong|chữa khỏi)',
-    r'\bnặng\s+(?:không|hay|lắm)',
 
     # Hướng dẫn y tế
     r'\bnên\s+(?:đi|tới|đến)\s+(?:bệnh viện|khám)',
@@ -51,6 +49,17 @@ REFUSE_PATTERNS = [
 
 # Compile patterns cho tốc độ
 _REFUSE_COMPILED = [re.compile(p, re.IGNORECASE) for p in REFUSE_PATTERNS]
+
+# Bypass patterns — câu hỏi tìm kiếm/thống kê hợp lệ
+# Nếu query match 1 trong các pattern này → KHÔNG refuse (kể cả match refuse pattern)
+_BYPASS_PATTERNS = [
+    re.compile(r'\b(?:tìm|tim|search|bao nhiêu|bao nhieu|thống kê|thong ke|đếm|dem)\b', re.IGNORECASE),
+    re.compile(r'\b(?:ca|trường hợp|truong hop)\s+(?:nào|nao|có|co)\b', re.IGNORECASE),
+    re.compile(r'\b(?:xem|cho xem|liệt kê|liet ke|danh sách|danh sach)\b', re.IGNORECASE),
+    re.compile(r'\b(?:bệnh nhân|benh nhan|bn)\b', re.IGNORECASE),
+    re.compile(r'\b(?:báo cáo|bao cao|report|kết luận|ket luan|findings|mô tả|mo ta)\b', re.IGNORECASE),
+    re.compile(r'\b(?:bị|bi)\s+\S+', re.IGNORECASE),
+]
 
 # Refusal response
 REFUSAL_RESPONSE = {
@@ -67,10 +76,17 @@ REFUSAL_RESPONSE = {
 def should_refuse(question: str) -> Tuple[bool, str]:
     """Kiểm tra câu hỏi có nên bị từ chối không.
 
+    Bypass nếu câu hỏi rõ ràng là tìm kiếm/thống kê (không phải xin chẩn đoán).
+
     Returns:
         (should_refuse: bool, refusal_reason: str)
     """
     q = question.lower().strip()
+
+    # Bypass: câu hỏi tìm kiếm/thống kê → không refuse
+    for bp in _BYPASS_PATTERNS:
+        if bp.search(q):
+            return False, ""
 
     for pattern in _REFUSE_COMPILED:
         if pattern.search(q):

@@ -213,3 +213,116 @@ def get_study_detail(
     finally:
         cursor.close()
         release_connection(conn)
+
+
+# ====================== DELETE /api/worklist/{study_id} ======================
+@router.delete("/{study_id}")
+def delete_study(
+    study_id: int,
+    current_user: User = Depends(AuthUtils.get_current_user),
+):
+    """DELETE /api/worklist/{study_id} — Xóa ca chụp + báo cáo + AI + embeddings liên quan
+
+    Chỉ admin/technician được xóa.
+    Cascade: diagnostic_reports, ai_analysis, chatbot_embeddings, orthanc
+    """
+    if current_user.role not in ("admin", "technician"):
+        raise HTTPException(status_code=403, detail="Chỉ admin/technician được xóa ca chụp")
+
+    conn = get_connection()
+    cursor = conn.cursor(cursor_factory=RealDictCursor)
+    try:
+        # 1. Lấy thông tin study
+        cursor.execute("""
+            SELECT s.id, s.study_uid, s.orthanc_id, s.patient_id,
+                   p.patient_id AS patient_code, p.full_name
+            FROM studies s
+            JOIN patients p ON s.patient_id = p.id
+            WHERE s.id = %s
+        """, (study_id,))
+        study = cursor.fetchone()
+
+        if not study:
+            raise HTTPException(status_code=404, detail="Study not found")
+
+        patient_code = study["patient_code"]
+
+        # 2. Xóa embeddings liên quan đến patient (PDF report chunks)
+        cursor.execute("""
+            DELETE FROM chatbot_embeddings
+            WHERE metadata->>'patient_id' = %s
+        """, (patient_code,))
+        embeddings_deleted = cursor.rowcount
+
+        # 3. Xóa AI analysis
+        cursor.execute("DELETE FROM ai_analysis WHERE study_id = %s", (study_id,))
+        ai_deleted = cursor.rowcount
+
+        # 4. Xóa diagnostic reports
+        cursor.execute("DELETE FROM diagnostic_reports WHERE study_id = %s", (study_id,))
+        reports_deleted = cursor.rowcount
+
+        # 5. Xóa study
+        cursor.execute("DELETE FROM studies WHERE id = %s", (study_id,))
+        study_deleted = cursor.rowcount
+
+        # 6. Xóa Orthanc (nếu có)
+        orthanc_deleted = False
+        if study.get("orthanc_id"):
+            try:
+                from core.orthanc_client import OrthancClient
+                OrthancClient.delete_study(study["orthanc_id"])
+                orthanc_deleted = True
+            except Exception:
+                pass  # Orthanc có thể không chạy
+
+        # 7. Kiểm tra patient còn study nào không, nếu không thì xóa patient
+        cursor.execute("SELECT COUNT(*) AS cnt FROM studies WHERE patient_id = %s", (study["patient_id"],))
+        remaining = cursor.fetchone()["cnt"]
+        patient_deleted = False
+        user_deleted = False
+        if remaining == 0:
+            # Tìm user account liên kết
+            cursor.execute("SELECT id FROM users WHERE linked_patient_id = %s", (study["patient_id"],))
+            linked_user = cursor.fetchone()
+            if linked_user:
+                uid = linked_user["id"]
+                # Xóa rag_turns → rag_sessions → rag_pipeline_logs → refresh_tokens trước
+                cursor.execute("""
+                    DELETE FROM rag_turns WHERE session_id IN (
+                        SELECT id FROM rag_sessions WHERE user_id = %s
+                    )
+                """, (uid,))
+                cursor.execute("DELETE FROM rag_sessions WHERE user_id = %s", (uid,))
+                cursor.execute("DELETE FROM rag_pipeline_logs WHERE user_id = %s", (uid,))
+                cursor.execute("DELETE FROM refresh_tokens WHERE user_id = %s", (uid,))
+                # Giờ mới xóa user được
+                cursor.execute("DELETE FROM users WHERE id = %s", (uid,))
+                user_deleted = True
+            # Xóa patient
+            cursor.execute("DELETE FROM patients WHERE id = %s", (study["patient_id"],))
+            patient_deleted = True
+
+        conn.commit()
+
+        return {
+            "status": "success",
+            "message": f"Đã xóa ca chụp {study_id} ({study['full_name']})",
+            "details": {
+                "study_deleted": study_deleted,
+                "reports_deleted": reports_deleted,
+                "ai_deleted": ai_deleted,
+                "embeddings_deleted": embeddings_deleted,
+                "orthanc_deleted": orthanc_deleted,
+                "user_deleted": user_deleted,
+                "patient_deleted": patient_deleted,
+            }
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        conn.rollback()
+        raise HTTPException(status_code=500, detail=f"Lỗi xóa: {str(e)}")
+    finally:
+        cursor.close()
+        release_connection(conn)

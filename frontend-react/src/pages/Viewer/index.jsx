@@ -66,33 +66,40 @@ const CURSOR_MAP = {
 
 // ====================== Init Cornerstone3D (chạy 1 lần) ======================
 let csInitialized = false
+let csInitPromise = null
 
 async function initCornerstone() {
   if (csInitialized) return
-  try {
-    await coreInit()
+  if (csInitPromise) return csInitPromise
 
-    await dicomImageLoaderInit({
-      maxWebWorkers: navigator.hardwareConcurrency || 4,
-      preferWebWorkers: true,
-    })
+  csInitPromise = (async () => {
+    try {
+      await coreInit()
 
-    await toolsInit()
+      await dicomImageLoaderInit({
+        maxWebWorkers: navigator.hardwareConcurrency || 4,
+        preferWebWorkers: true,
+      })
 
-    // Đăng ký tools
-    cornerstoneTools.addTool(WindowLevelTool)
-    cornerstoneTools.addTool(ZoomTool)
-    cornerstoneTools.addTool(PanTool)
-    cornerstoneTools.addTool(StackScrollTool)
-    cornerstoneTools.addTool(LengthTool)
-    cornerstoneTools.addTool(AngleTool)
+      await toolsInit()
 
-    csInitialized = true
-    console.log('[Cornerstone3D] Initialized successfully')
-  } catch (err) {
-    console.error('[Cornerstone3D] Init failed:', err)
-    throw err
-  }
+      cornerstoneTools.addTool(WindowLevelTool)
+      cornerstoneTools.addTool(ZoomTool)
+      cornerstoneTools.addTool(PanTool)
+      cornerstoneTools.addTool(StackScrollTool)
+      cornerstoneTools.addTool(LengthTool)
+      cornerstoneTools.addTool(AngleTool)
+
+      csInitialized = true
+      console.log('[Cornerstone3D] Initialized successfully')
+    } catch (err) {
+      csInitPromise = null
+      console.error('[Cornerstone3D] Init failed:', err)
+      throw err
+    }
+  })()
+
+  return csInitPromise
 }
 
 // ====================== Component chính ======================

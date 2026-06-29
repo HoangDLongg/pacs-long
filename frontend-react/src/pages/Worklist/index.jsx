@@ -7,7 +7,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
-import { getWorklist, getStats } from '@/api/worklist'
+import { getWorklist, getStats, deleteStudy } from '@/api/worklist'
 import { uploadDicom } from '@/api/dicom'
 import StatCard    from '@/components/shared/StatCard'
 import StatusBadge from '@/components/shared/StatusBadge'
@@ -85,6 +85,24 @@ export default function WorklistPage() {
 
   const canUpload = user?.role === 'admin' || user?.role === 'technician'
 
+  // Delete study handler
+  async function handleDelete(study) {
+    const confirmed = window.confirm(
+      `Xóa ca chụp #${study.id} (${study.patient_name || study.patient_code})?\n\n` +
+      `Sẽ xóa: Báo cáo, AI Analysis, Embeddings liên quan.\n` +
+      `Hành động này không thể hoàn tác!`
+    )
+    if (!confirmed) return
+
+    try {
+      const result = await deleteStudy(study.id)
+      alert(`Đã xóa: ${result.message}`)
+      fetchData() // Refresh
+    } catch (err) {
+      alert(`Lỗi xóa: ${err.message}`)
+    }
+  }
+
   // Toggle compare selection
   function toggleCompare(studyId) {
     setCompareIds(prev => {
@@ -100,7 +118,7 @@ export default function WorklistPage() {
       <div className="page-header">
         <div>
           <h2 className="page-header__title">Worklist</h2>
-          <p className="page-header__subtitle">Danh sách ca chụp — {studies.length} ca</p>
+          <p className="page-header__subtitle">Danh sách ca chụp — {studies.length > 0 ? studies.length : '...'} ca</p>
         </div>
         {compareIds.length === 2 && (
           <button
@@ -218,6 +236,16 @@ export default function WorklistPage() {
                         <AppIcon name="report" size={14} />
                         Báo cáo
                       </button>
+                      {canUpload && (
+                        <button
+                          className="data-table__btn data-table__btn--danger"
+                          onClick={() => handleDelete(study)}
+                          title="Xóa ca chụp + tất cả dữ liệu liên quan"
+                        >
+                          <AppIcon name="close" size={14} />
+                          Xóa
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>

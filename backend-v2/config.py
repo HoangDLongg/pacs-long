@@ -26,25 +26,30 @@ REFRESH_TOKEN_EXPIRE_DAYS = int(os.getenv("REFRESH_TOKEN_EXPIRE_DAYS", "7"))
 
 # OLLAMA
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
-# qwen2.5-coder:7b nhanh hon gemma4:e4b (~15s vs timeout/rong); doi trong .env neu can
 OLLAMA_SUMMARIZE_MODEL = os.getenv("OLLAMA_SUMMARIZE_MODEL", "qwen2.5-coder:7b")
 OLLAMA_TIMEOUT = int(os.getenv("OLLAMA_TIMEOUT", "120"))
+
+# GROQ — fallback LLM #1
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
+GROQ_MODEL = os.getenv("GROQ_MODEL", "qwen/qwen3-32b")
+
+# GEMINI — fallback LLM #2
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 
 # NL2SQL — deprecated in v2 (security: LLM không sinh SQL trên DB y tế)
 NL2SQL_ENABLED = os.getenv("NL2SQL_ENABLED", "false").lower() == "true"
 
-# Embedding model — Fine-tuned e5-large-medical-vn (Task 1.H shipped)
-# A/B result: MRR 1.000, margin +6x, nDCG +2.0%
-EMBEDDING_MODEL = os.getenv(
-    "EMBEDDING_MODEL",
-    os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                 "embedding_finetuning", "models", "e5-large-medical-vn")
-)
+# Embedding model — intfloat/multilingual-e5-large (bản gốc)
+# Benchmark: nDCG@10=0.904, MRR=0.944 trên 75 báo cáo y khoa tiếng Việt
+# Nếu có fine-tuned model, set EMBEDDING_MODEL trong .env
+EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "intfloat/multilingual-e5-large")
 
-# Reranker (Task 2.7)
-# Disabled: bge-reranker-v2-m3 (568M) on CPU = ~5s/query (93% latency)
-# Dense+BM25 hybrid đã đủ tốt, set RERANK_ENABLED=true trong .env nếu có GPU
-RERANK_ENABLED = os.getenv("RERANK_ENABLED", "false").lower() == "true"
+# Reranker (Task 2.7 + Cải tiến 5)
+# Lightweight model (MiniLM-L-6): ~80MB, CPU <300ms → enabled by default
+# RERANK_MODEL=lightweight|full (default: lightweight)
+RERANK_ENABLED = os.getenv("RERANK_ENABLED", "true").lower() == "true"
+RERANK_MODEL = os.getenv("RERANK_MODEL", "lightweight")
 
 # App settings
 APP_ENV = os.getenv("APP_ENV", "development")

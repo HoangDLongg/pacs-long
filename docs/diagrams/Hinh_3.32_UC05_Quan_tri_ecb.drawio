@@ -1,0 +1,46 @@
+<mxfile host="app.diagrams.net" agent="PACS-DATN-ECB" version="24.7.0">
+  <diagram name="Hình 3.32 - UC05 Quản trị hệ thống" id="uc05-ecb">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1260" pageHeight="592" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="actor" value="Admin" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;" parent="1" vertex="1">
+          <mxGeometry x="50" y="110" width="30" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="c0" value="&lt;&lt;boundary&gt;&gt;&#10;Form_QuanTri&#10;--------------------&#10;+ activeTab: String&#10;--------------------&#10;+ handleUpload()" style="whiteSpace=wrap;overflow=fill;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;spacingRight=6;fontFamily=Helvetica;fontSize=11;rounded=0;strokeWidth=1;html=0;" parent="1" vertex="1">
+          <mxGeometry x="140" y="90" width="210" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="c1" value="&lt;&lt;control&gt;&gt;&#10;ctrl_QuanTri&#10;--------------------&#10;+ get_users()&#10;+ get_system_info()&#10;+ get_rag_pipeline()&#10;+ get_pipeline_logs()&#10;+ get_db_overview()&#10;+ run_migration_endpoint()" style="whiteSpace=wrap;overflow=fill;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;spacingRight=6;fontFamily=Helvetica;fontSize=11;rounded=0;strokeWidth=1;html=0;" parent="1" vertex="1">
+          <mxGeometry x="550" y="165" width="210" height="178" as="geometry" />
+        </mxCell>
+        <mxCell id="c2" value="&lt;&lt;entity&gt;&gt;&#10;Ent_User&#10;--------------------&#10;+ id: int&#10;+ username: String&#10;+ role: String&#10;+ is_active: bool" style="whiteSpace=wrap;overflow=fill;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;spacingRight=6;fontFamily=Helvetica;fontSize=11;rounded=0;strokeWidth=1;html=0;" parent="1" vertex="1">
+          <mxGeometry x="1010" y="70" width="210" height="142" as="geometry" />
+        </mxCell>
+        <mxCell id="c3" value="&lt;&lt;entity&gt;&gt;&#10;Ent_RagPipelineLog&#10;--------------------&#10;+ id: int&#10;+ action: String&#10;+ status: String&#10;+ user_id: int&#10;+ duration_ms: int" style="whiteSpace=wrap;overflow=fill;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;spacingRight=6;fontFamily=Helvetica;fontSize=11;rounded=0;strokeWidth=1;html=0;" parent="1" vertex="1">
+          <mxGeometry x="1010" y="234" width="210" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="c4" value="&lt;&lt;service&gt;&gt;&#10;Ent_PipelineLogger&#10;--------------------&#10;+ log_pipeline()&#10;+ get_pipeline_logs()" style="whiteSpace=wrap;overflow=fill;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;spacingRight=6;fontFamily=Helvetica;fontSize=11;rounded=0;strokeWidth=1;html=0;" parent="1" vertex="1">
+          <mxGeometry x="1010" y="416" width="210" height="106" as="geometry" />
+        </mxCell>
+        <mxCell id="caption" value="Hình 3.32 — Biểu đồ lớp thiết kế: Quản trị hệ thống (UC05)" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontSize=11;" parent="1" vertex="1">
+          <mxGeometry x="40" y="552" width="1180" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="e_actor" style="endArrow=none;html=1;rounded=0;strokeWidth=1;" edge="1" parent="1" source="actor" target="c0">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e0" style="endArrow=none;html=1;rounded=0;strokeWidth=1;" edge="1" parent="1" source="c0" target="c1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" style="endArrow=none;html=1;rounded=0;strokeWidth=1;" edge="1" parent="1" source="c1" target="c2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" style="endArrow=none;html=1;rounded=0;strokeWidth=1;" edge="1" parent="1" source="c1" target="c3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" style="endArrow=none;html=1;rounded=0;strokeWidth=1;" edge="1" parent="1" source="c1" target="c4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

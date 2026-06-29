@@ -83,3 +83,22 @@ export async function getStudyDetail(studyId) {
 
   return response.json()
 }
+
+/**
+ * DELETE /api/worklist/{id} — Xóa ca chụp + báo cáo + AI + embeddings
+ * @param {number} studyId
+ * @returns {object} deletion result
+ */
+export async function deleteStudy(studyId) {
+  const response = await fetch(`${BASE_URL}/worklist/${studyId}`, {
+    method: 'DELETE',
+    headers: authHeaders(),
+  })
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}))
+    throw new Error(parseError(data))
+  }
+
+  return response.json()
+}

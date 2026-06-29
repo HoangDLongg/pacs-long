@@ -1,0 +1,1104 @@
+{
+  "_type": "Project",
+  "_id": "PACS4100001=",
+  "name": "Hinh 4.1 - Thuat toan tim kiem lai (Hybrid Search)",
+  "ownedElements": [
+    {
+      "_type": "UMLModel",
+      "_id": "PACS4100002=",
+      "_parent": {
+        "$ref": "PACS4100001="
+      },
+      "name": "Hinh 4.1 Hybrid Search",
+      "ownedElements": [
+        {
+          "_type": "UMLActivityDiagram",
+          "_id": "PACS4100003=",
+          "_parent": {
+            "$ref": "PACS4100002="
+          },
+          "name": "Main",
+          "defaultDiagram": true,
+          "visible": true,
+          "ownedViews": [
+            {
+              "_type": "UMLControlNodeView",
+              "_id": "PACS4105000=",
+              "_parent": {
+                "$ref": "PACS4100003="
+              },
+              "model": {
+                "$ref": "PACS4100010="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fillColor": "#FFFFFF",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "showShadow": true,
+              "left": 308,
+              "top": 24,
+              "width": 24,
+              "height": 24
+            },
+            {
+              "_type": "UMLActionView",
+              "_id": "PACS4105001=",
+              "_parent": {
+                "$ref": "PACS4100003="
+              },
+              "model": {
+                "$ref": "PACS4100012="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fillColor": "#FFFFFF",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "showShadow": true,
+              "containerChangeable": true,
+              "left": 190,
+              "top": 64,
+              "width": 260,
+              "height": 40,
+              "autoResize": true
+            },
+            {
+              "_type": "UMLActionView",
+              "_id": "PACS4105002=",
+              "_parent": {
+                "$ref": "PACS4100003="
+              },
+              "model": {
+                "$ref": "PACS4100013="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fillColor": "#FFFFFF",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "showShadow": true,
+              "containerChangeable": true,
+              "left": 190,
+              "top": 120,
+              "width": 260,
+              "height": 56,
+              "autoResize": true
+            },
+            {
+              "_type": "UMLControlNodeView",
+              "_id": "PACS4105003=",
+              "_parent": {
+                "$ref": "PACS4100003="
+              },
+              "model": {
+                "$ref": "PACS4100014="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fillColor": "#FFFFFF",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "showShadow": true,
+              "left": 190,
+              "top": 196,
+              "width": 260,
+              "height": 12
+            },
+            {
+              "_type": "UMLActionView",
+              "_id": "PACS4105004=",
+              "_parent": {
+                "$ref": "PACS4100003="
+              },
+              "model": {
+                "$ref": "PACS4100016="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fillColor": "#FFFFFF",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "showShadow": true,
+              "containerChangeable": true,
+              "left": 60,
+              "top": 230,
+              "width": 200,
+              "height": 64,
+              "autoResize": true
+            },
+            {
+              "_type": "UMLActionView",
+              "_id": "PACS4105005=",
+              "_parent": {
+                "$ref": "PACS4100003="
+              },
+              "model": {
+                "$ref": "PACS4100017="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fillColor": "#FFFFFF",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "showShadow": true,
+              "containerChangeable": true,
+              "left": 420,
+              "top": 230,
+              "width": 200,
+              "height": 64,
+              "autoResize": true
+            },
+            {
+              "_type": "UMLControlNodeView",
+              "_id": "PACS4105006=",
+              "_parent": {
+                "$ref": "PACS4100003="
+              },
+              "model": {
+                "$ref": "PACS4100015="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fillColor": "#FFFFFF",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "showShadow": true,
+              "left": 190,
+              "top": 320,
+              "width": 260,
+              "height": 12
+            },
+            {
+              "_type": "UMLActionView",
+              "_id": "PACS4105007=",
+              "_parent": {
+                "$ref": "PACS4100003="
+              },
+              "model": {
+                "$ref": "PACS4100018="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fillColor": "#FFFFFF",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "showShadow": true,
+              "containerChangeable": true,
+              "left": 190,
+              "top": 350,
+              "width": 260,
+              "height": 56,
+              "autoResize": true
+            },
+            {
+              "_type": "UMLActionView",
+              "_id": "PACS4105008=",
+              "_parent": {
+                "$ref": "PACS4100003="
+              },
+              "model": {
+                "$ref": "PACS4100019="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fillColor": "#FFFFFF",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "showShadow": true,
+              "containerChangeable": true,
+              "left": 190,
+              "top": 420,
+              "width": 260,
+              "height": 56,
+              "autoResize": true
+            },
+            {
+              "_type": "UMLActionView",
+              "_id": "PACS4105009=",
+              "_parent": {
+                "$ref": "PACS4100003="
+              },
+              "model": {
+                "$ref": "PACS4100020="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fillColor": "#FFFFFF",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "showShadow": true,
+              "containerChangeable": true,
+              "left": 190,
+              "top": 490,
+              "width": 260,
+              "height": 56,
+              "autoResize": true
+            },
+            {
+              "_type": "UMLActionView",
+              "_id": "PACS4105010=",
+              "_parent": {
+                "$ref": "PACS4100003="
+              },
+              "model": {
+                "$ref": "PACS4100021="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fillColor": "#FFFFFF",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "showShadow": true,
+              "containerChangeable": true,
+              "left": 190,
+              "top": 560,
+              "width": 260,
+              "height": 48,
+              "autoResize": true
+            },
+            {
+              "_type": "UMLControlNodeView",
+              "_id": "PACS4105011=",
+              "_parent": {
+                "$ref": "PACS4100003="
+              },
+              "model": {
+                "$ref": "PACS4100022="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fillColor": "#FFFFFF",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "showShadow": true,
+              "left": 260,
+              "top": 630,
+              "width": 120,
+              "height": 70
+            },
+            {
+              "_type": "UMLActionView",
+              "_id": "PACS4105012=",
+              "_parent": {
+                "$ref": "PACS4100003="
+              },
+              "model": {
+                "$ref": "PACS4100023="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fillColor": "#FFFFFF",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "showShadow": true,
+              "containerChangeable": true,
+              "left": 500,
+              "top": 640,
+              "width": 220,
+              "height": 56,
+              "autoResize": true
+            },
+            {
+              "_type": "UMLActionView",
+              "_id": "PACS4105013=",
+              "_parent": {
+                "$ref": "PACS4100003="
+              },
+              "model": {
+                "$ref": "PACS4100024="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fillColor": "#FFFFFF",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "showShadow": true,
+              "containerChangeable": true,
+              "left": 190,
+              "top": 730,
+              "width": 260,
+              "height": 56,
+              "autoResize": true
+            },
+            {
+              "_type": "UMLControlNodeView",
+              "_id": "PACS4105014=",
+              "_parent": {
+                "$ref": "PACS4100003="
+              },
+              "model": {
+                "$ref": "PACS4100011="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fillColor": "#FFFFFF",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "showShadow": true,
+              "left": 302,
+              "top": 820,
+              "width": 36,
+              "height": 36
+            },
+            {
+              "_type": "UMLControlFlowView",
+              "_id": "PACS4106000=",
+              "_parent": {
+                "$ref": "PACS4100003="
+              },
+              "model": {
+                "$ref": "PACS4100100="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "head": {
+                "$ref": "PACS4105001="
+              },
+              "tail": {
+                "$ref": "PACS4105000="
+              },
+              "points": "",
+              "showVisibility": true,
+              "showProperty": false
+            },
+            {
+              "_type": "UMLControlFlowView",
+              "_id": "PACS4106001=",
+              "_parent": {
+                "$ref": "PACS4100003="
+              },
+              "model": {
+                "$ref": "PACS4100101="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "head": {
+                "$ref": "PACS4105002="
+              },
+              "tail": {
+                "$ref": "PACS4105001="
+              },
+              "points": "",
+              "showVisibility": true,
+              "showProperty": false
+            },
+            {
+              "_type": "UMLControlFlowView",
+              "_id": "PACS4106002=",
+              "_parent": {
+                "$ref": "PACS4100003="
+              },
+              "model": {
+                "$ref": "PACS4100102="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "head": {
+                "$ref": "PACS4105003="
+              },
+              "tail": {
+                "$ref": "PACS4105002="
+              },
+              "points": "",
+              "showVisibility": true,
+              "showProperty": false
+            },
+            {
+              "_type": "UMLControlFlowView",
+              "_id": "PACS4106003=",
+              "_parent": {
+                "$ref": "PACS4100003="
+              },
+              "model": {
+                "$ref": "PACS4100103="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "head": {
+                "$ref": "PACS4105004="
+              },
+              "tail": {
+                "$ref": "PACS4105003="
+              },
+              "points": "",
+              "showVisibility": true,
+              "showProperty": false
+            },
+            {
+              "_type": "UMLControlFlowView",
+              "_id": "PACS4106004=",
+              "_parent": {
+                "$ref": "PACS4100003="
+              },
+              "model": {
+                "$ref": "PACS4100104="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "head": {
+                "$ref": "PACS4105005="
+              },
+              "tail": {
+                "$ref": "PACS4105003="
+              },
+              "points": "",
+              "showVisibility": true,
+              "showProperty": false
+            },
+            {
+              "_type": "UMLControlFlowView",
+              "_id": "PACS4106005=",
+              "_parent": {
+                "$ref": "PACS4100003="
+              },
+              "model": {
+                "$ref": "PACS4100105="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "head": {
+                "$ref": "PACS4105006="
+              },
+              "tail": {
+                "$ref": "PACS4105004="
+              },
+              "points": "",
+              "showVisibility": true,
+              "showProperty": false
+            },
+            {
+              "_type": "UMLControlFlowView",
+              "_id": "PACS4106006=",
+              "_parent": {
+                "$ref": "PACS4100003="
+              },
+              "model": {
+                "$ref": "PACS4100106="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "head": {
+                "$ref": "PACS4105006="
+              },
+              "tail": {
+                "$ref": "PACS4105005="
+              },
+              "points": "",
+              "showVisibility": true,
+              "showProperty": false
+            },
+            {
+              "_type": "UMLControlFlowView",
+              "_id": "PACS4106007=",
+              "_parent": {
+                "$ref": "PACS4100003="
+              },
+              "model": {
+                "$ref": "PACS4100107="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "head": {
+                "$ref": "PACS4105007="
+              },
+              "tail": {
+                "$ref": "PACS4105006="
+              },
+              "points": "",
+              "showVisibility": true,
+              "showProperty": false
+            },
+            {
+              "_type": "UMLControlFlowView",
+              "_id": "PACS4106008=",
+              "_parent": {
+                "$ref": "PACS4100003="
+              },
+              "model": {
+                "$ref": "PACS4100108="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "head": {
+                "$ref": "PACS4105008="
+              },
+              "tail": {
+                "$ref": "PACS4105007="
+              },
+              "points": "",
+              "showVisibility": true,
+              "showProperty": false
+            },
+            {
+              "_type": "UMLControlFlowView",
+              "_id": "PACS4106009=",
+              "_parent": {
+                "$ref": "PACS4100003="
+              },
+              "model": {
+                "$ref": "PACS4100109="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "head": {
+                "$ref": "PACS4105009="
+              },
+              "tail": {
+                "$ref": "PACS4105008="
+              },
+              "points": "",
+              "showVisibility": true,
+              "showProperty": false
+            },
+            {
+              "_type": "UMLControlFlowView",
+              "_id": "PACS4106010=",
+              "_parent": {
+                "$ref": "PACS4100003="
+              },
+              "model": {
+                "$ref": "PACS4100110="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "head": {
+                "$ref": "PACS4105010="
+              },
+              "tail": {
+                "$ref": "PACS4105009="
+              },
+              "points": "",
+              "showVisibility": true,
+              "showProperty": false
+            },
+            {
+              "_type": "UMLControlFlowView",
+              "_id": "PACS4106011=",
+              "_parent": {
+                "$ref": "PACS4100003="
+              },
+              "model": {
+                "$ref": "PACS4100111="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "head": {
+                "$ref": "PACS4105011="
+              },
+              "tail": {
+                "$ref": "PACS4105010="
+              },
+              "points": "",
+              "showVisibility": true,
+              "showProperty": false
+            },
+            {
+              "_type": "UMLControlFlowView",
+              "_id": "PACS4106012=",
+              "_parent": {
+                "$ref": "PACS4100003="
+              },
+              "model": {
+                "$ref": "PACS4100112="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "head": {
+                "$ref": "PACS4105012="
+              },
+              "tail": {
+                "$ref": "PACS4105011="
+              },
+              "points": "",
+              "showVisibility": true,
+              "showProperty": false
+            },
+            {
+              "_type": "UMLControlFlowView",
+              "_id": "PACS4106013=",
+              "_parent": {
+                "$ref": "PACS4100003="
+              },
+              "model": {
+                "$ref": "PACS4100113="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "head": {
+                "$ref": "PACS4105013="
+              },
+              "tail": {
+                "$ref": "PACS4105011="
+              },
+              "points": "",
+              "showVisibility": true,
+              "showProperty": false
+            },
+            {
+              "_type": "UMLControlFlowView",
+              "_id": "PACS4106014=",
+              "_parent": {
+                "$ref": "PACS4100003="
+              },
+              "model": {
+                "$ref": "PACS4100114="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "head": {
+                "$ref": "PACS4105013="
+              },
+              "tail": {
+                "$ref": "PACS4105012="
+              },
+              "points": "",
+              "showVisibility": true,
+              "showProperty": false
+            },
+            {
+              "_type": "UMLControlFlowView",
+              "_id": "PACS4106015=",
+              "_parent": {
+                "$ref": "PACS4100003="
+              },
+              "model": {
+                "$ref": "PACS4100115="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "head": {
+                "$ref": "PACS4105014="
+              },
+              "tail": {
+                "$ref": "PACS4105013="
+              },
+              "points": "",
+              "showVisibility": true,
+              "showProperty": false
+            }
+          ]
+        },
+        {
+          "_type": "UMLInitialNode",
+          "_id": "PACS4100010=",
+          "_parent": {
+            "$ref": "PACS4100002="
+          }
+        },
+        {
+          "_type": "UMLActivityFinalNode",
+          "_id": "PACS4100011=",
+          "_parent": {
+            "$ref": "PACS4100002="
+          }
+        },
+        {
+          "_type": "UMLOpaqueAction",
+          "_id": "PACS4100012=",
+          "_parent": {
+            "$ref": "PACS4100002="
+          },
+          "name": "Nhận truy vấn q, top_k"
+        },
+        {
+          "_type": "UMLOpaqueAction",
+          "_id": "PACS4100013=",
+          "_parent": {
+            "$ref": "PACS4100002="
+          },
+          "name": "Chuẩn hoá trọng số\n(query ≤ 3 từ → 0.5 / 0.5)"
+        },
+        {
+          "_type": "UMLForkNode",
+          "_id": "PACS4100014=",
+          "_parent": {
+            "$ref": "PACS4100002="
+          }
+        },
+        {
+          "_type": "UMLJoinNode",
+          "_id": "PACS4100015=",
+          "_parent": {
+            "$ref": "PACS4100002="
+          }
+        },
+        {
+          "_type": "UMLOpaqueAction",
+          "_id": "PACS4100016=",
+          "_parent": {
+            "$ref": "PACS4100002="
+          },
+          "name": "dense_search\ne5-large · pgvector cosine"
+        },
+        {
+          "_type": "UMLOpaqueAction",
+          "_id": "PACS4100017=",
+          "_parent": {
+            "$ref": "PACS4100002="
+          },
+          "name": "sparse_search\nBM25Okapi · tokenize tiếng Việt"
+        },
+        {
+          "_type": "UMLOpaqueAction",
+          "_id": "PACS4100018=",
+          "_parent": {
+            "$ref": "PACS4100002="
+          },
+          "name": "RRF fusion (k = 60)\nscore = sum(w / (k + rank + 1))"
+        },
+        {
+          "_type": "UMLOpaqueAction",
+          "_id": "PACS4100019=",
+          "_parent": {
+            "$ref": "PACS4100002="
+          },
+          "name": "Weighted score\n= dense×0.6 + sparse×0.4"
+        },
+        {
+          "_type": "UMLOpaqueAction",
+          "_id": "PACS4100020=",
+          "_parent": {
+            "$ref": "PACS4100002="
+          },
+          "name": "Lọc bỏ kết quả kém\n(dense < 0.40 VÀ sparse < 0.15)"
+        },
+        {
+          "_type": "UMLOpaqueAction",
+          "_id": "PACS4100021=",
+          "_parent": {
+            "$ref": "PACS4100002="
+          },
+          "name": "Sắp xếp theo score giảm dần, lấy top_k"
+        },
+        {
+          "_type": "UMLDecisionNode",
+          "_id": "PACS4100022=",
+          "_parent": {
+            "$ref": "PACS4100002="
+          }
+        },
+        {
+          "_type": "UMLOpaqueAction",
+          "_id": "PACS4100023=",
+          "_parent": {
+            "$ref": "PACS4100002="
+          },
+          "name": "Cross-encoder rerank\nms-marco-MiniLM-L-6-v2"
+        },
+        {
+          "_type": "UMLOpaqueAction",
+          "_id": "PACS4100024=",
+          "_parent": {
+            "$ref": "PACS4100002="
+          },
+          "name": "Trả danh sách kết quả\n(method = hybrid)"
+        },
+        {
+          "_type": "UMLControlFlow",
+          "_id": "PACS4100100=",
+          "_parent": {
+            "$ref": "PACS4100002="
+          },
+          "source": {
+            "$ref": "PACS4100010="
+          },
+          "target": {
+            "$ref": "PACS4100012="
+          }
+        },
+        {
+          "_type": "UMLControlFlow",
+          "_id": "PACS4100101=",
+          "_parent": {
+            "$ref": "PACS4100002="
+          },
+          "source": {
+            "$ref": "PACS4100012="
+          },
+          "target": {
+            "$ref": "PACS4100013="
+          }
+        },
+        {
+          "_type": "UMLControlFlow",
+          "_id": "PACS4100102=",
+          "_parent": {
+            "$ref": "PACS4100002="
+          },
+          "source": {
+            "$ref": "PACS4100013="
+          },
+          "target": {
+            "$ref": "PACS4100014="
+          }
+        },
+        {
+          "_type": "UMLControlFlow",
+          "_id": "PACS4100103=",
+          "_parent": {
+            "$ref": "PACS4100002="
+          },
+          "source": {
+            "$ref": "PACS4100014="
+          },
+          "target": {
+            "$ref": "PACS4100016="
+          }
+        },
+        {
+          "_type": "UMLControlFlow",
+          "_id": "PACS4100104=",
+          "_parent": {
+            "$ref": "PACS4100002="
+          },
+          "source": {
+            "$ref": "PACS4100014="
+          },
+          "target": {
+            "$ref": "PACS4100017="
+          }
+        },
+        {
+          "_type": "UMLControlFlow",
+          "_id": "PACS4100105=",
+          "_parent": {
+            "$ref": "PACS4100002="
+          },
+          "source": {
+            "$ref": "PACS4100016="
+          },
+          "target": {
+            "$ref": "PACS4100015="
+          }
+        },
+        {
+          "_type": "UMLControlFlow",
+          "_id": "PACS4100106=",
+          "_parent": {
+            "$ref": "PACS4100002="
+          },
+          "source": {
+            "$ref": "PACS4100017="
+          },
+          "target": {
+            "$ref": "PACS4100015="
+          }
+        },
+        {
+          "_type": "UMLControlFlow",
+          "_id": "PACS4100107=",
+          "_parent": {
+            "$ref": "PACS4100002="
+          },
+          "source": {
+            "$ref": "PACS4100015="
+          },
+          "target": {
+            "$ref": "PACS4100018="
+          }
+        },
+        {
+          "_type": "UMLControlFlow",
+          "_id": "PACS4100108=",
+          "_parent": {
+            "$ref": "PACS4100002="
+          },
+          "source": {
+            "$ref": "PACS4100018="
+          },
+          "target": {
+            "$ref": "PACS4100019="
+          }
+        },
+        {
+          "_type": "UMLControlFlow",
+          "_id": "PACS4100109=",
+          "_parent": {
+            "$ref": "PACS4100002="
+          },
+          "source": {
+            "$ref": "PACS4100019="
+          },
+          "target": {
+            "$ref": "PACS4100020="
+          }
+        },
+        {
+          "_type": "UMLControlFlow",
+          "_id": "PACS4100110=",
+          "_parent": {
+            "$ref": "PACS4100002="
+          },
+          "source": {
+            "$ref": "PACS4100020="
+          },
+          "target": {
+            "$ref": "PACS4100021="
+          }
+        },
+        {
+          "_type": "UMLControlFlow",
+          "_id": "PACS4100111=",
+          "_parent": {
+            "$ref": "PACS4100002="
+          },
+          "source": {
+            "$ref": "PACS4100021="
+          },
+          "target": {
+            "$ref": "PACS4100022="
+          }
+        },
+        {
+          "_type": "UMLControlFlow",
+          "_id": "PACS4100112=",
+          "_parent": {
+            "$ref": "PACS4100002="
+          },
+          "source": {
+            "$ref": "PACS4100022="
+          },
+          "target": {
+            "$ref": "PACS4100023="
+          },
+          "guard": "có"
+        },
+        {
+          "_type": "UMLControlFlow",
+          "_id": "PACS4100113=",
+          "_parent": {
+            "$ref": "PACS4100002="
+          },
+          "source": {
+            "$ref": "PACS4100022="
+          },
+          "target": {
+            "$ref": "PACS4100024="
+          },
+          "guard": "không"
+        },
+        {
+          "_type": "UMLControlFlow",
+          "_id": "PACS4100114=",
+          "_parent": {
+            "$ref": "PACS4100002="
+          },
+          "source": {
+            "$ref": "PACS4100023="
+          },
+          "target": {
+            "$ref": "PACS4100024="
+          }
+        },
+        {
+          "_type": "UMLControlFlow",
+          "_id": "PACS4100115=",
+          "_parent": {
+            "$ref": "PACS4100002="
+          },
+          "source": {
+            "$ref": "PACS4100024="
+          },
+          "target": {
+            "$ref": "PACS4100011="
+          }
+        }
+      ]
+    }
+  ]
+}

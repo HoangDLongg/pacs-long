@@ -1,0 +1,46 @@
+<mxfile host="app.diagrams.net" agent="PACS-DATN-ECB" version="24.7.0">
+  <diagram name="Hình 3.39 - UC12 Phân tích AI" id="uc12-ecb">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="900" pageHeight="738" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="actor" value="Hệ thống" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;" parent="1" vertex="1">
+          <mxGeometry x="50" y="306" width="30" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="c0" value="&lt;&lt;control&gt;&gt;&#10;ctrl_PhanTichAI&#10;--------------------&#10;+ ai_status()&#10;+ analyze_study()&#10;+ analyze_batch()&#10;+ get_ai_results()&#10;+ run_ai_analysis_task()" style="whiteSpace=wrap;overflow=fill;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;spacingRight=6;fontFamily=Helvetica;fontSize=11;rounded=0;strokeWidth=1;html=0;" parent="1" vertex="1">
+          <mxGeometry x="90" y="236" width="210" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="c1" value="&lt;&lt;entity&gt;&gt;&#10;Ent_AIAnalysis&#10;--------------------&#10;+ id: int&#10;+ patient_id: String&#10;+ study_id: int&#10;+ findings: JSONB&#10;+ predictions: JSONB&#10;+ confidence: float" style="whiteSpace=wrap;overflow=fill;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;spacingRight=6;fontFamily=Helvetica;fontSize=11;rounded=0;strokeWidth=1;html=0;" parent="1" vertex="1">
+          <mxGeometry x="550" y="70" width="210" height="178" as="geometry" />
+        </mxCell>
+        <mxCell id="c2" value="&lt;&lt;entity&gt;&gt;&#10;Ent_Study&#10;--------------------&#10;+ id: int&#10;+ orthanc_id: String&#10;+ modality: String" style="whiteSpace=wrap;overflow=fill;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;spacingRight=6;fontFamily=Helvetica;fontSize=11;rounded=0;strokeWidth=1;html=0;" parent="1" vertex="1">
+          <mxGeometry x="550" y="270" width="210" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="c3" value="&lt;&lt;service&gt;&gt;&#10;Ent_AIAnalysisService&#10;--------------------&#10;+ analyze_dicom_bytes()&#10;+ analyze_dicom_series()&#10;+ store_ai_results()" style="whiteSpace=wrap;overflow=fill;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;spacingRight=6;fontFamily=Helvetica;fontSize=11;rounded=0;strokeWidth=1;html=0;" parent="1" vertex="1">
+          <mxGeometry x="550" y="416" width="210" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="c4" value="&lt;&lt;service&gt;&gt;&#10;Ent_OrthancClient&#10;--------------------&#10;+ get_study_instances()&#10;+ get_instance_file()" style="whiteSpace=wrap;overflow=fill;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;spacingRight=6;fontFamily=Helvetica;fontSize=11;rounded=0;strokeWidth=1;html=0;" parent="1" vertex="1">
+          <mxGeometry x="550" y="562" width="210" height="106" as="geometry" />
+        </mxCell>
+        <mxCell id="caption" value="Hình 3.39 — Biểu đồ lớp thiết kế: Phân tích AI (UC12)" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontSize=11;" parent="1" vertex="1">
+          <mxGeometry x="40" y="698" width="820" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="e_actor" style="endArrow=none;html=1;rounded=0;strokeWidth=1;" edge="1" parent="1" source="actor" target="c0">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e0" style="endArrow=none;html=1;rounded=0;strokeWidth=1;" edge="1" parent="1" source="c0" target="c1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" style="endArrow=none;html=1;rounded=0;strokeWidth=1;" edge="1" parent="1" source="c0" target="c2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" style="endArrow=none;html=1;rounded=0;strokeWidth=1;" edge="1" parent="1" source="c0" target="c3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" style="endArrow=none;html=1;rounded=0;strokeWidth=1;" edge="1" parent="1" source="c3" target="c4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

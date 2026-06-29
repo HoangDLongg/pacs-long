@@ -1,0 +1,499 @@
+{
+  "_type": "Project",
+  "_id": "PACSUCD02001=",
+  "name": "Hình 3.4 - Phân rã Use Case Bệnh nhân",
+  "ownedElements": [
+    {
+      "_type": "UMLModel",
+      "_id": "PACSUCD02002=",
+      "_parent": {
+        "$ref": "PACSUCD02001="
+      },
+      "name": "Hình 3.4 - Phân rã Use Case Bệnh nhân",
+      "ownedElements": [
+        {
+          "_type": "UMLUseCaseDiagram",
+          "_id": "PACSUCD02004=",
+          "_parent": {
+            "$ref": "PACSUCD02002="
+          },
+          "name": "Main",
+          "defaultDiagram": true,
+          "visible": true,
+          "ownedViews": [
+            {
+              "_type": "UMLActorView",
+              "_id": "PACSUCD02026=",
+              "_parent": {
+                "$ref": "PACSUCD02004="
+              },
+              "model": {
+                "$ref": "PACSUCD02005="
+              },
+              "left": 30,
+              "top": 220,
+              "width": 30,
+              "height": 60,
+              "visible": true
+            },
+            {
+              "_type": "UMLUseCaseSubjectView",
+              "_id": "PACSUCD02027=",
+              "_parent": {
+                "$ref": "PACSUCD02004="
+              },
+              "model": {
+                "$ref": "PACSUCD02003="
+              },
+              "left": 160,
+              "top": 30,
+              "width": 520,
+              "height": 420,
+              "visible": true
+            },
+            {
+              "_type": "UMLUseCaseView",
+              "_id": "PACSUCD02028=",
+              "_parent": {
+                "$ref": "PACSUCD02004="
+              },
+              "model": {
+                "$ref": "PACSUCD02006="
+              },
+              "left": 220,
+              "top": 80,
+              "width": 170,
+              "height": 50,
+              "visible": true,
+              "autoResize": true
+            },
+            {
+              "_type": "UMLUseCaseView",
+              "_id": "PACSUCD02029=",
+              "_parent": {
+                "$ref": "PACSUCD02004="
+              },
+              "model": {
+                "$ref": "PACSUCD02007="
+              },
+              "left": 450,
+              "top": 80,
+              "width": 170,
+              "height": 50,
+              "visible": true,
+              "autoResize": true
+            },
+            {
+              "_type": "UMLUseCaseView",
+              "_id": "PACSUCD02030=",
+              "_parent": {
+                "$ref": "PACSUCD02004="
+              },
+              "model": {
+                "$ref": "PACSUCD02008="
+              },
+              "left": 220,
+              "top": 180,
+              "width": 170,
+              "height": 50,
+              "visible": true,
+              "autoResize": true
+            },
+            {
+              "_type": "UMLUseCaseView",
+              "_id": "PACSUCD02031=",
+              "_parent": {
+                "$ref": "PACSUCD02004="
+              },
+              "model": {
+                "$ref": "PACSUCD02009="
+              },
+              "left": 220,
+              "top": 280,
+              "width": 170,
+              "height": 50,
+              "visible": true,
+              "autoResize": true
+            },
+            {
+              "_type": "UMLUseCaseView",
+              "_id": "PACSUCD02032=",
+              "_parent": {
+                "$ref": "PACSUCD02004="
+              },
+              "model": {
+                "$ref": "PACSUCD02010="
+              },
+              "left": 450,
+              "top": 280,
+              "width": 170,
+              "height": 50,
+              "visible": true,
+              "autoResize": true
+            },
+            {
+              "_type": "UMLUseCaseView",
+              "_id": "PACSUCD02033=",
+              "_parent": {
+                "$ref": "PACSUCD02004="
+              },
+              "model": {
+                "$ref": "PACSUCD02011="
+              },
+              "left": 220,
+              "top": 360,
+              "width": 170,
+              "height": 50,
+              "visible": true,
+              "autoResize": true
+            },
+            {
+              "_type": "UMLAssociationView",
+              "_id": "PACSUCD02034=",
+              "_parent": {
+                "$ref": "PACSUCD02004="
+              },
+              "model": {
+                "$ref": "PACSUCD02012="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "head": {
+                "$ref": "PACSUCD02028="
+              },
+              "tail": {
+                "$ref": "PACSUCD02026="
+              },
+              "points": "",
+              "showStereotype": true
+            },
+            {
+              "_type": "UMLAssociationView",
+              "_id": "PACSUCD02035=",
+              "_parent": {
+                "$ref": "PACSUCD02004="
+              },
+              "model": {
+                "$ref": "PACSUCD02015="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "head": {
+                "$ref": "PACSUCD02030="
+              },
+              "tail": {
+                "$ref": "PACSUCD02026="
+              },
+              "points": "",
+              "showStereotype": true
+            },
+            {
+              "_type": "UMLAssociationView",
+              "_id": "PACSUCD02036=",
+              "_parent": {
+                "$ref": "PACSUCD02004="
+              },
+              "model": {
+                "$ref": "PACSUCD02018="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "head": {
+                "$ref": "PACSUCD02031="
+              },
+              "tail": {
+                "$ref": "PACSUCD02026="
+              },
+              "points": "",
+              "showStereotype": true
+            },
+            {
+              "_type": "UMLAssociationView",
+              "_id": "PACSUCD02037=",
+              "_parent": {
+                "$ref": "PACSUCD02004="
+              },
+              "model": {
+                "$ref": "PACSUCD02021="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "head": {
+                "$ref": "PACSUCD02033="
+              },
+              "tail": {
+                "$ref": "PACSUCD02026="
+              },
+              "points": "",
+              "showStereotype": true
+            },
+            {
+              "_type": "UMLIncludeView",
+              "_id": "PACSUCD02038=",
+              "_parent": {
+                "$ref": "PACSUCD02004="
+              },
+              "model": {
+                "$ref": "PACSUCD02024="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "head": {
+                "$ref": "PACSUCD02029="
+              },
+              "tail": {
+                "$ref": "PACSUCD02028="
+              },
+              "points": "",
+              "showStereotype": true
+            },
+            {
+              "_type": "UMLExtendView",
+              "_id": "PACSUCD02039=",
+              "_parent": {
+                "$ref": "PACSUCD02004="
+              },
+              "model": {
+                "$ref": "PACSUCD02025="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "head": {
+                "$ref": "PACSUCD02031="
+              },
+              "tail": {
+                "$ref": "PACSUCD02032="
+              },
+              "points": "",
+              "showStereotype": true
+            }
+          ]
+        },
+        {
+          "_type": "UMLUseCaseSubject",
+          "_id": "PACSUCD02003=",
+          "_parent": {
+            "$ref": "PACSUCD02002="
+          },
+          "name": "Hệ thống PACS RAG"
+        },
+        {
+          "_type": "UMLActor",
+          "_id": "PACSUCD02005=",
+          "_parent": {
+            "$ref": "PACSUCD02002="
+          },
+          "name": "Bệnh nhân"
+        },
+        {
+          "_type": "UMLUseCase",
+          "_id": "PACSUCD02006=",
+          "_parent": {
+            "$ref": "PACSUCD02003="
+          },
+          "name": "Quản lý ca cá nhân"
+        },
+        {
+          "_type": "UMLUseCase",
+          "_id": "PACSUCD02007=",
+          "_parent": {
+            "$ref": "PACSUCD02003="
+          },
+          "name": "Xem hình ảnh (Viewer)"
+        },
+        {
+          "_type": "UMLUseCase",
+          "_id": "PACSUCD02008=",
+          "_parent": {
+            "$ref": "PACSUCD02003="
+          },
+          "name": "Xem báo cáo chẩn đoán"
+        },
+        {
+          "_type": "UMLUseCase",
+          "_id": "PACSUCD02009=",
+          "_parent": {
+            "$ref": "PACSUCD02003="
+          },
+          "name": "Đăng nhập"
+        },
+        {
+          "_type": "UMLUseCase",
+          "_id": "PACSUCD02010=",
+          "_parent": {
+            "$ref": "PACSUCD02003="
+          },
+          "name": "Đổi mật khẩu"
+        },
+        {
+          "_type": "UMLUseCase",
+          "_id": "PACSUCD02011=",
+          "_parent": {
+            "$ref": "PACSUCD02003="
+          },
+          "name": "Đăng xuất"
+        },
+        {
+          "_type": "UMLAssociation",
+          "_id": "PACSUCD02012=",
+          "_parent": {
+            "$ref": "PACSUCD02002="
+          },
+          "end1": {
+            "_type": "UMLAssociationEnd",
+            "_id": "PACSUCD02013=",
+            "_parent": {
+              "$ref": "PACSUCD02012="
+            },
+            "reference": {
+              "$ref": "PACSUCD02005="
+            },
+            "aggregation": "none"
+          },
+          "end2": {
+            "_type": "UMLAssociationEnd",
+            "_id": "PACSUCD02014=",
+            "_parent": {
+              "$ref": "PACSUCD02012="
+            },
+            "reference": {
+              "$ref": "PACSUCD02006="
+            },
+            "aggregation": "none"
+          }
+        },
+        {
+          "_type": "UMLAssociation",
+          "_id": "PACSUCD02015=",
+          "_parent": {
+            "$ref": "PACSUCD02002="
+          },
+          "end1": {
+            "_type": "UMLAssociationEnd",
+            "_id": "PACSUCD02016=",
+            "_parent": {
+              "$ref": "PACSUCD02015="
+            },
+            "reference": {
+              "$ref": "PACSUCD02005="
+            },
+            "aggregation": "none"
+          },
+          "end2": {
+            "_type": "UMLAssociationEnd",
+            "_id": "PACSUCD02017=",
+            "_parent": {
+              "$ref": "PACSUCD02015="
+            },
+            "reference": {
+              "$ref": "PACSUCD02008="
+            },
+            "aggregation": "none"
+          }
+        },
+        {
+          "_type": "UMLAssociation",
+          "_id": "PACSUCD02018=",
+          "_parent": {
+            "$ref": "PACSUCD02002="
+          },
+          "end1": {
+            "_type": "UMLAssociationEnd",
+            "_id": "PACSUCD02019=",
+            "_parent": {
+              "$ref": "PACSUCD02018="
+            },
+            "reference": {
+              "$ref": "PACSUCD02005="
+            },
+            "aggregation": "none"
+          },
+          "end2": {
+            "_type": "UMLAssociationEnd",
+            "_id": "PACSUCD02020=",
+            "_parent": {
+              "$ref": "PACSUCD02018="
+            },
+            "reference": {
+              "$ref": "PACSUCD02009="
+            },
+            "aggregation": "none"
+          }
+        },
+        {
+          "_type": "UMLAssociation",
+          "_id": "PACSUCD02021=",
+          "_parent": {
+            "$ref": "PACSUCD02002="
+          },
+          "end1": {
+            "_type": "UMLAssociationEnd",
+            "_id": "PACSUCD02022=",
+            "_parent": {
+              "$ref": "PACSUCD02021="
+            },
+            "reference": {
+              "$ref": "PACSUCD02005="
+            },
+            "aggregation": "none"
+          },
+          "end2": {
+            "_type": "UMLAssociationEnd",
+            "_id": "PACSUCD02023=",
+            "_parent": {
+              "$ref": "PACSUCD02021="
+            },
+            "reference": {
+              "$ref": "PACSUCD02011="
+            },
+            "aggregation": "none"
+          }
+        },
+        {
+          "_type": "UMLInclude",
+          "_id": "PACSUCD02024=",
+          "_parent": {
+            "$ref": "PACSUCD02006="
+          },
+          "addition": {
+            "$ref": "PACSUCD02007="
+          }
+        },
+        {
+          "_type": "UMLExtend",
+          "_id": "PACSUCD02025=",
+          "_parent": {
+            "$ref": "PACSUCD02010="
+          },
+          "extendedCase": {
+            "$ref": "PACSUCD02009="
+          }
+        }
+      ]
+    }
+  ]
+}

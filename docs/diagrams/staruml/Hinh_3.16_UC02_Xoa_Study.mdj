@@ -1,0 +1,841 @@
+{
+  "_type": "Project",
+  "_id": "PACSUC0001AAAA=",
+  "name": "Hinh 3.16 - 02 Xoa Study",
+  "ownedElements": [
+    {
+      "_type": "UMLModel",
+      "_id": "PACSUC0002AAAA=",
+      "_parent": {
+        "$ref": "PACSUC0001AAAA="
+      },
+      "name": "02 Xoa Study",
+      "ownedElements": [
+        {
+          "_type": "UMLClassDiagram",
+          "_id": "PACSUC0003AAAA=",
+          "_parent": {
+            "$ref": "PACSUC0002AAAA="
+          },
+          "name": "Main",
+          "visible": true,
+          "defaultDiagram": true,
+          "ownedViews": [
+            {
+              "_type": "UMLClassView",
+              "_id": "PACSUC5000AAAA=",
+              "_parent": {
+                "$ref": "PACSUC0003AAAA="
+              },
+              "model": {
+                "$ref": "PACSUC0010AAAA="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fillColor": "#FFFFFF",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "showShadow": true,
+              "containerChangeable": true,
+              "containerExtending": false,
+              "left": 40,
+              "top": 80,
+              "width": 180,
+              "height": 120,
+              "autoResize": true,
+              "stereotypeDisplay": "label",
+              "showVisibility": true,
+              "showNamespace": false,
+              "showProperty": false,
+              "showOperationSignature": true
+            },
+            {
+              "_type": "UMLClassView",
+              "_id": "PACSUC5001AAAA=",
+              "_parent": {
+                "$ref": "PACSUC0003AAAA="
+              },
+              "model": {
+                "$ref": "PACSUC0011AAAA="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fillColor": "#FFFFFF",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "showShadow": true,
+              "containerChangeable": true,
+              "containerExtending": false,
+              "left": 280,
+              "top": 80,
+              "width": 180,
+              "height": 120,
+              "autoResize": true,
+              "stereotypeDisplay": "label",
+              "showVisibility": true,
+              "showNamespace": false,
+              "showProperty": false,
+              "showOperationSignature": true
+            },
+            {
+              "_type": "UMLClassView",
+              "_id": "PACSUC5002AAAA=",
+              "_parent": {
+                "$ref": "PACSUC0003AAAA="
+              },
+              "model": {
+                "$ref": "PACSUC0012AAAA="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fillColor": "#FFFFFF",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "showShadow": true,
+              "containerChangeable": true,
+              "containerExtending": false,
+              "left": 520,
+              "top": 40,
+              "width": 180,
+              "height": 120,
+              "autoResize": true,
+              "stereotypeDisplay": "label",
+              "showVisibility": true,
+              "showNamespace": false,
+              "showProperty": false,
+              "showOperationSignature": true
+            },
+            {
+              "_type": "UMLClassView",
+              "_id": "PACSUC5003AAAA=",
+              "_parent": {
+                "$ref": "PACSUC0003AAAA="
+              },
+              "model": {
+                "$ref": "PACSUC0013AAAA="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fillColor": "#FFFFFF",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "showShadow": true,
+              "containerChangeable": true,
+              "containerExtending": false,
+              "left": 520,
+              "top": 180,
+              "width": 180,
+              "height": 120,
+              "autoResize": true,
+              "stereotypeDisplay": "label",
+              "showVisibility": true,
+              "showNamespace": false,
+              "showProperty": false,
+              "showOperationSignature": true
+            },
+            {
+              "_type": "UMLClassView",
+              "_id": "PACSUC5004AAAA=",
+              "_parent": {
+                "$ref": "PACSUC0003AAAA="
+              },
+              "model": {
+                "$ref": "PACSUC0014AAAA="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fillColor": "#FFFFFF",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "showShadow": true,
+              "containerChangeable": true,
+              "containerExtending": false,
+              "left": 520,
+              "top": 320,
+              "width": 180,
+              "height": 120,
+              "autoResize": true,
+              "stereotypeDisplay": "label",
+              "showVisibility": true,
+              "showNamespace": false,
+              "showProperty": false,
+              "showOperationSignature": true
+            },
+            {
+              "_type": "UMLClassView",
+              "_id": "PACSUC5005AAAA=",
+              "_parent": {
+                "$ref": "PACSUC0003AAAA="
+              },
+              "model": {
+                "$ref": "PACSUC0015AAAA="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fillColor": "#FFFFFF",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "showShadow": true,
+              "containerChangeable": true,
+              "containerExtending": false,
+              "left": 280,
+              "top": 300,
+              "width": 180,
+              "height": 120,
+              "autoResize": true,
+              "stereotypeDisplay": "label",
+              "showVisibility": true,
+              "showNamespace": false,
+              "showProperty": false,
+              "showOperationSignature": true
+            },
+            {
+              "_type": "UMLDependencyView",
+              "_id": "PACSUC6000AAAA=",
+              "_parent": {
+                "$ref": "PACSUC0003AAAA="
+              },
+              "model": {
+                "$ref": "PACSUC0100AAAA="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "head": {
+                "$ref": "PACSUC5001AAAA="
+              },
+              "tail": {
+                "$ref": "PACSUC5000AAAA="
+              },
+              "points": "",
+              "showVisibility": true,
+              "showProperty": false,
+              "showStereotype": true
+            },
+            {
+              "_type": "UMLDependencyView",
+              "_id": "PACSUC6001AAAA=",
+              "_parent": {
+                "$ref": "PACSUC0003AAAA="
+              },
+              "model": {
+                "$ref": "PACSUC0101AAAA="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "head": {
+                "$ref": "PACSUC5002AAAA="
+              },
+              "tail": {
+                "$ref": "PACSUC5001AAAA="
+              },
+              "points": "",
+              "showVisibility": true,
+              "showProperty": false,
+              "showStereotype": true
+            },
+            {
+              "_type": "UMLDependencyView",
+              "_id": "PACSUC6002AAAA=",
+              "_parent": {
+                "$ref": "PACSUC0003AAAA="
+              },
+              "model": {
+                "$ref": "PACSUC0102AAAA="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "head": {
+                "$ref": "PACSUC5003AAAA="
+              },
+              "tail": {
+                "$ref": "PACSUC5001AAAA="
+              },
+              "points": "",
+              "showVisibility": true,
+              "showProperty": false,
+              "showStereotype": true
+            },
+            {
+              "_type": "UMLDependencyView",
+              "_id": "PACSUC6003AAAA=",
+              "_parent": {
+                "$ref": "PACSUC0003AAAA="
+              },
+              "model": {
+                "$ref": "PACSUC0103AAAA="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "head": {
+                "$ref": "PACSUC5004AAAA="
+              },
+              "tail": {
+                "$ref": "PACSUC5001AAAA="
+              },
+              "points": "",
+              "showVisibility": true,
+              "showProperty": false,
+              "showStereotype": true
+            },
+            {
+              "_type": "UMLDependencyView",
+              "_id": "PACSUC6004AAAA=",
+              "_parent": {
+                "$ref": "PACSUC0003AAAA="
+              },
+              "model": {
+                "$ref": "PACSUC0104AAAA="
+              },
+              "visible": true,
+              "enabled": true,
+              "lineColor": "#000000",
+              "fontColor": "#000000",
+              "font": "Arial;13;0",
+              "parentStyle": false,
+              "head": {
+                "$ref": "PACSUC5005AAAA="
+              },
+              "tail": {
+                "$ref": "PACSUC5001AAAA="
+              },
+              "points": "",
+              "showVisibility": true,
+              "showProperty": false,
+              "showStereotype": true
+            }
+          ]
+        },
+        {
+          "_type": "UMLClass",
+          "_id": "PACSUC0010AAAA=",
+          "_parent": {
+            "$ref": "PACSUC0002AAAA="
+          },
+          "name": "Form_Worklist",
+          "stereotype": "boundary",
+          "visibility": "public",
+          "isAbstract": false,
+          "isFinalSpecialization": false,
+          "isLeaf": false,
+          "isActive": false,
+          "attributes": [
+            {
+              "_type": "UMLAttribute",
+              "_id": "PACSUC1100AAAA=",
+              "_parent": {
+                "$ref": "PACSUC0010AAAA="
+              },
+              "name": "study_id",
+              "visibility": "private",
+              "isStatic": false,
+              "isLeaf": false,
+              "type": "int",
+              "isReadOnly": false,
+              "isOrdered": false,
+              "isUnique": false,
+              "isDerived": false,
+              "aggregation": "none",
+              "isID": false
+            }
+          ],
+          "operations": [
+            {
+              "_type": "UMLOperation",
+              "_id": "PACSUC2100AAAA=",
+              "_parent": {
+                "$ref": "PACSUC0010AAAA="
+              },
+              "name": "chonXoa",
+              "visibility": "public",
+              "isStatic": false,
+              "isLeaf": false,
+              "isAbstract": false,
+              "concurrency": "sequential",
+              "isQuery": false,
+              "parameters": [],
+              "isOrdered": false,
+              "isUnique": false,
+              "lower": 1,
+              "upper": 1
+            },
+            {
+              "_type": "UMLOperation",
+              "_id": "PACSUC2101AAAA=",
+              "_parent": {
+                "$ref": "PACSUC0010AAAA="
+              },
+              "name": "xacNhan",
+              "visibility": "public",
+              "isStatic": false,
+              "isLeaf": false,
+              "isAbstract": false,
+              "concurrency": "sequential",
+              "isQuery": false,
+              "parameters": [],
+              "isOrdered": false,
+              "isUnique": false,
+              "lower": 1,
+              "upper": 1
+            },
+            {
+              "_type": "UMLOperation",
+              "_id": "PACSUC2102AAAA=",
+              "_parent": {
+                "$ref": "PACSUC0010AAAA="
+              },
+              "name": "hienThiKetQua",
+              "visibility": "public",
+              "isStatic": false,
+              "isLeaf": false,
+              "isAbstract": false,
+              "concurrency": "sequential",
+              "isQuery": false,
+              "parameters": [],
+              "isOrdered": false,
+              "isUnique": false,
+              "lower": 1,
+              "upper": 1
+            }
+          ]
+        },
+        {
+          "_type": "UMLClass",
+          "_id": "PACSUC0011AAAA=",
+          "_parent": {
+            "$ref": "PACSUC0002AAAA="
+          },
+          "name": "Ctrl_XoaStudy",
+          "stereotype": "control",
+          "visibility": "public",
+          "isAbstract": false,
+          "isFinalSpecialization": false,
+          "isLeaf": false,
+          "isActive": false,
+          "attributes": [],
+          "operations": [
+            {
+              "_type": "UMLOperation",
+              "_id": "PACSUC2110AAAA=",
+              "_parent": {
+                "$ref": "PACSUC0011AAAA="
+              },
+              "name": "deleteStudy",
+              "visibility": "public",
+              "isStatic": false,
+              "isLeaf": false,
+              "isAbstract": false,
+              "concurrency": "sequential",
+              "isQuery": false,
+              "parameters": [],
+              "isOrdered": false,
+              "isUnique": false,
+              "lower": 1,
+              "upper": 1
+            },
+            {
+              "_type": "UMLOperation",
+              "_id": "PACSUC2111AAAA=",
+              "_parent": {
+                "$ref": "PACSUC0011AAAA="
+              },
+              "name": "cascadeDelete",
+              "visibility": "public",
+              "isStatic": false,
+              "isLeaf": false,
+              "isAbstract": false,
+              "concurrency": "sequential",
+              "isQuery": false,
+              "parameters": [],
+              "isOrdered": false,
+              "isUnique": false,
+              "lower": 1,
+              "upper": 1
+            },
+            {
+              "_type": "UMLOperation",
+              "_id": "PACSUC2112AAAA=",
+              "_parent": {
+                "$ref": "PACSUC0011AAAA="
+              },
+              "name": "xoaOrthanc",
+              "visibility": "public",
+              "isStatic": false,
+              "isLeaf": false,
+              "isAbstract": false,
+              "concurrency": "sequential",
+              "isQuery": false,
+              "parameters": [],
+              "isOrdered": false,
+              "isUnique": false,
+              "lower": 1,
+              "upper": 1
+            }
+          ]
+        },
+        {
+          "_type": "UMLClass",
+          "_id": "PACSUC0012AAAA=",
+          "_parent": {
+            "$ref": "PACSUC0002AAAA="
+          },
+          "name": "Study",
+          "stereotype": "entity",
+          "visibility": "public",
+          "isAbstract": false,
+          "isFinalSpecialization": false,
+          "isLeaf": false,
+          "isActive": false,
+          "attributes": [
+            {
+              "_type": "UMLAttribute",
+              "_id": "PACSUC1120AAAA=",
+              "_parent": {
+                "$ref": "PACSUC0012AAAA="
+              },
+              "name": "id",
+              "visibility": "private",
+              "isStatic": false,
+              "isLeaf": false,
+              "type": "int",
+              "isReadOnly": false,
+              "isOrdered": false,
+              "isUnique": false,
+              "isDerived": false,
+              "aggregation": "none",
+              "isID": false
+            },
+            {
+              "_type": "UMLAttribute",
+              "_id": "PACSUC1121AAAA=",
+              "_parent": {
+                "$ref": "PACSUC0012AAAA="
+              },
+              "name": "orthanc_id",
+              "visibility": "private",
+              "isStatic": false,
+              "isLeaf": false,
+              "type": "String",
+              "isReadOnly": false,
+              "isOrdered": false,
+              "isUnique": false,
+              "isDerived": false,
+              "aggregation": "none",
+              "isID": false
+            }
+          ],
+          "operations": [
+            {
+              "_type": "UMLOperation",
+              "_id": "PACSUC2120AAAA=",
+              "_parent": {
+                "$ref": "PACSUC0012AAAA="
+              },
+              "name": "xoa",
+              "visibility": "public",
+              "isStatic": false,
+              "isLeaf": false,
+              "isAbstract": false,
+              "concurrency": "sequential",
+              "isQuery": false,
+              "parameters": [],
+              "isOrdered": false,
+              "isUnique": false,
+              "lower": 1,
+              "upper": 1
+            }
+          ]
+        },
+        {
+          "_type": "UMLClass",
+          "_id": "PACSUC0013AAAA=",
+          "_parent": {
+            "$ref": "PACSUC0002AAAA="
+          },
+          "name": "DiagnosticReport",
+          "stereotype": "entity",
+          "visibility": "public",
+          "isAbstract": false,
+          "isFinalSpecialization": false,
+          "isLeaf": false,
+          "isActive": false,
+          "attributes": [
+            {
+              "_type": "UMLAttribute",
+              "_id": "PACSUC1130AAAA=",
+              "_parent": {
+                "$ref": "PACSUC0013AAAA="
+              },
+              "name": "id",
+              "visibility": "private",
+              "isStatic": false,
+              "isLeaf": false,
+              "type": "int",
+              "isReadOnly": false,
+              "isOrdered": false,
+              "isUnique": false,
+              "isDerived": false,
+              "aggregation": "none",
+              "isID": false
+            },
+            {
+              "_type": "UMLAttribute",
+              "_id": "PACSUC1131AAAA=",
+              "_parent": {
+                "$ref": "PACSUC0013AAAA="
+              },
+              "name": "study_id",
+              "visibility": "private",
+              "isStatic": false,
+              "isLeaf": false,
+              "type": "int",
+              "isReadOnly": false,
+              "isOrdered": false,
+              "isUnique": false,
+              "isDerived": false,
+              "aggregation": "none",
+              "isID": false
+            }
+          ],
+          "operations": [
+            {
+              "_type": "UMLOperation",
+              "_id": "PACSUC2130AAAA=",
+              "_parent": {
+                "$ref": "PACSUC0013AAAA="
+              },
+              "name": "xoa",
+              "visibility": "public",
+              "isStatic": false,
+              "isLeaf": false,
+              "isAbstract": false,
+              "concurrency": "sequential",
+              "isQuery": false,
+              "parameters": [],
+              "isOrdered": false,
+              "isUnique": false,
+              "lower": 1,
+              "upper": 1
+            }
+          ]
+        },
+        {
+          "_type": "UMLClass",
+          "_id": "PACSUC0014AAAA=",
+          "_parent": {
+            "$ref": "PACSUC0002AAAA="
+          },
+          "name": "AIAnalysis",
+          "stereotype": "entity",
+          "visibility": "public",
+          "isAbstract": false,
+          "isFinalSpecialization": false,
+          "isLeaf": false,
+          "isActive": false,
+          "attributes": [
+            {
+              "_type": "UMLAttribute",
+              "_id": "PACSUC1140AAAA=",
+              "_parent": {
+                "$ref": "PACSUC0014AAAA="
+              },
+              "name": "id",
+              "visibility": "private",
+              "isStatic": false,
+              "isLeaf": false,
+              "type": "int",
+              "isReadOnly": false,
+              "isOrdered": false,
+              "isUnique": false,
+              "isDerived": false,
+              "aggregation": "none",
+              "isID": false
+            },
+            {
+              "_type": "UMLAttribute",
+              "_id": "PACSUC1141AAAA=",
+              "_parent": {
+                "$ref": "PACSUC0014AAAA="
+              },
+              "name": "study_id",
+              "visibility": "private",
+              "isStatic": false,
+              "isLeaf": false,
+              "type": "int",
+              "isReadOnly": false,
+              "isOrdered": false,
+              "isUnique": false,
+              "isDerived": false,
+              "aggregation": "none",
+              "isID": false
+            }
+          ],
+          "operations": [
+            {
+              "_type": "UMLOperation",
+              "_id": "PACSUC2140AAAA=",
+              "_parent": {
+                "$ref": "PACSUC0014AAAA="
+              },
+              "name": "xoa",
+              "visibility": "public",
+              "isStatic": false,
+              "isLeaf": false,
+              "isAbstract": false,
+              "concurrency": "sequential",
+              "isQuery": false,
+              "parameters": [],
+              "isOrdered": false,
+              "isUnique": false,
+              "lower": 1,
+              "upper": 1
+            }
+          ]
+        },
+        {
+          "_type": "UMLClass",
+          "_id": "PACSUC0015AAAA=",
+          "_parent": {
+            "$ref": "PACSUC0002AAAA="
+          },
+          "name": "OrthancClient",
+          "stereotype": "service",
+          "visibility": "public",
+          "isAbstract": false,
+          "isFinalSpecialization": false,
+          "isLeaf": false,
+          "isActive": false,
+          "attributes": [],
+          "operations": [
+            {
+              "_type": "UMLOperation",
+              "_id": "PACSUC2150AAAA=",
+              "_parent": {
+                "$ref": "PACSUC0015AAAA="
+              },
+              "name": "delete_study",
+              "visibility": "public",
+              "isStatic": false,
+              "isLeaf": false,
+              "isAbstract": false,
+              "concurrency": "sequential",
+              "isQuery": false,
+              "parameters": [],
+              "isOrdered": false,
+              "isUnique": false,
+              "lower": 1,
+              "upper": 1
+            }
+          ]
+        },
+        {
+          "_type": "UMLDependency",
+          "_id": "PACSUC0100AAAA=",
+          "_parent": {
+            "$ref": "PACSUC0002AAAA="
+          },
+          "client": {
+            "$ref": "PACSUC0010AAAA="
+          },
+          "supplier": {
+            "$ref": "PACSUC0011AAAA="
+          },
+          "visibility": "public",
+          "isStatic": false,
+          "isLeaf": false
+        },
+        {
+          "_type": "UMLDependency",
+          "_id": "PACSUC0101AAAA=",
+          "_parent": {
+            "$ref": "PACSUC0002AAAA="
+          },
+          "client": {
+            "$ref": "PACSUC0011AAAA="
+          },
+          "supplier": {
+            "$ref": "PACSUC0012AAAA="
+          },
+          "visibility": "public",
+          "isStatic": false,
+          "isLeaf": false
+        },
+        {
+          "_type": "UMLDependency",
+          "_id": "PACSUC0102AAAA=",
+          "_parent": {
+            "$ref": "PACSUC0002AAAA="
+          },
+          "client": {
+            "$ref": "PACSUC0011AAAA="
+          },
+          "supplier": {
+            "$ref": "PACSUC0013AAAA="
+          },
+          "visibility": "public",
+          "isStatic": false,
+          "isLeaf": false
+        },
+        {
+          "_type": "UMLDependency",
+          "_id": "PACSUC0103AAAA=",
+          "_parent": {
+            "$ref": "PACSUC0002AAAA="
+          },
+          "client": {
+            "$ref": "PACSUC0011AAAA="
+          },
+          "supplier": {
+            "$ref": "PACSUC0014AAAA="
+          },
+          "visibility": "public",
+          "isStatic": false,
+          "isLeaf": false
+        },
+        {
+          "_type": "UMLDependency",
+          "_id": "PACSUC0104AAAA=",
+          "_parent": {
+            "$ref": "PACSUC0002AAAA="
+          },
+          "client": {
+            "$ref": "PACSUC0011AAAA="
+          },
+          "supplier": {
+            "$ref": "PACSUC0015AAAA="
+          },
+          "visibility": "public",
+          "isStatic": false,
+          "isLeaf": false
+        }
+      ]
+    }
+  ]
+}

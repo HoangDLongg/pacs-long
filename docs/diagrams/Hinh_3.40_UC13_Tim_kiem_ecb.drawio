@@ -1,0 +1,40 @@
+<mxfile host="app.diagrams.net" agent="PACS-DATN-ECB" version="24.7.0">
+  <diagram name="Hình 3.40 - UC13 Tìm kiếm" id="uc13-ecb">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1260" pageHeight="428" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="actor" value="Bác sĩ" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;" parent="1" vertex="1">
+          <mxGeometry x="50" y="110" width="30" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="c0" value="&lt;&lt;boundary&gt;&gt;&#10;Form_TimKiem&#10;--------------------&#10;+ query: String&#10;--------------------&#10;+ handleSearch()" style="whiteSpace=wrap;overflow=fill;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;spacingRight=6;fontFamily=Helvetica;fontSize=11;rounded=0;strokeWidth=1;html=0;" parent="1" vertex="1">
+          <mxGeometry x="140" y="90" width="210" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="c1" value="&lt;&lt;control&gt;&gt;&#10;ctrl_TimKiem&#10;--------------------&#10;+ body: SearchRequest&#10;--------------------&#10;+ search_keyword()&#10;+ search_reports()" style="whiteSpace=wrap;overflow=fill;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;spacingRight=6;fontFamily=Helvetica;fontSize=11;rounded=0;strokeWidth=1;html=0;" parent="1" vertex="1">
+          <mxGeometry x="550" y="112" width="210" height="142" as="geometry" />
+        </mxCell>
+        <mxCell id="c2" value="&lt;&lt;entity&gt;&gt;&#10;Ent_DiagnosticReport&#10;--------------------&#10;+ id: int&#10;+ findings: Text&#10;+ conclusion: Text&#10;+ embedding: vector(1024)" style="whiteSpace=wrap;overflow=fill;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;spacingRight=6;fontFamily=Helvetica;fontSize=11;rounded=0;strokeWidth=1;html=0;" parent="1" vertex="1">
+          <mxGeometry x="1010" y="70" width="210" height="142" as="geometry" />
+        </mxCell>
+        <mxCell id="c3" value="&lt;&lt;service&gt;&gt;&#10;Ent_RAGEngine&#10;--------------------&#10;+ keyword_search()&#10;+ dense_search()&#10;+ hybrid_search()" style="whiteSpace=wrap;overflow=fill;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;spacingRight=6;fontFamily=Helvetica;fontSize=11;rounded=0;strokeWidth=1;html=0;" parent="1" vertex="1">
+          <mxGeometry x="1010" y="234" width="210" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="caption" value="Hình 3.40 — Biểu đồ lớp thiết kế: Tìm kiếm (UC13)" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontSize=11;" parent="1" vertex="1">
+          <mxGeometry x="40" y="388" width="1180" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="e_actor" style="endArrow=none;html=1;rounded=0;strokeWidth=1;" edge="1" parent="1" source="actor" target="c0">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e0" style="endArrow=none;html=1;rounded=0;strokeWidth=1;" edge="1" parent="1" source="c0" target="c1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" style="endArrow=none;html=1;rounded=0;strokeWidth=1;" edge="1" parent="1" source="c1" target="c2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" style="endArrow=none;html=1;rounded=0;strokeWidth=1;" edge="1" parent="1" source="c1" target="c3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

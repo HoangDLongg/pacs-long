@@ -12,6 +12,7 @@ Nguyên tắc bất di bất dịch:
 """
 
 import re
+import json
 import logging
 from typing import Dict, List, Optional
 
@@ -211,39 +212,108 @@ def summarize(question: str, retrieved: List[Dict]) -> Dict:
     )
 
     answer = None
+    model_used = None
     fallback = False
-    read_timeout = min(max(int(config.OLLAMA_TIMEOUT), 60), 120)
-    try:
-        resp = requests.post(
-            f"{config.OLLAMA_URL}/api/generate",
-            json={
-                "model": config.OLLAMA_SUMMARIZE_MODEL,
-                "prompt": prompt,
-                "system": SYSTEM_PROMPT,
-                "stream": False,
-                "options": {
-                    "temperature": 0.3,
-                    "num_predict": 512,
-                    "top_p": 0.9,
-                    "repeat_penalty": 1.1,
-                },
-            },
-            timeout=(10, read_timeout),
-        )
-        if resp.status_code == 200:
-            answer = resp.json().get("response", "").strip()
-            if answer:
-                logger.info(f"[RAG] Summarize OK ({len(answer)} chars, {config.OLLAMA_SUMMARIZE_MODEL})")
-            else:
-                logger.warning(f"[RAG] Ollama empty response ({config.OLLAMA_SUMMARIZE_MODEL})")
-        else:
-            logger.warning(f"[RAG] Ollama returned {resp.status_code}")
-    except Exception as e:
-        logger.error(f"[RAG] Summarize failed: {e}")
 
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "user", "content": prompt},
+    ]
+
+    # --- LLM #1: Groq ---
+    if not answer and config.GROQ_API_KEY:
+        try:
+            resp = requests.post(
+                "https://api.groq.com/openai/v1/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {config.GROQ_API_KEY}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": config.GROQ_MODEL,
+                    "messages": messages,
+                    "temperature": 0.3,
+                    "max_tokens": 512,
+                },
+                timeout=(10, 60),
+            )
+            if resp.status_code == 200:
+                answer = resp.json()["choices"][0]["message"]["content"].strip()
+                if answer:
+                    model_used = f"groq/{config.GROQ_MODEL}"
+                    logger.info(f"[RAG] Summarize OK ({len(answer)} chars, {model_used})")
+            else:
+                logger.warning(f"[RAG] Groq returned {resp.status_code}: {resp.text[:200]}")
+        except Exception as e:
+            logger.warning(f"[RAG] Groq failed: {e}")
+
+    # --- LLM #2: Gemini ---
+    if not answer and config.GEMINI_API_KEY:
+        try:
+            gemini_url = (
+                f"https://generativelanguage.googleapis.com/v1beta/models/"
+                f"{config.GEMINI_MODEL}:generateContent?key={config.GEMINI_API_KEY}"
+            )
+            contents = []
+            for m in messages:
+                role = "model" if m["role"] == "assistant" else "user"
+                contents.append({"role": role, "parts": [{"text": m["content"]}]})
+            resp = requests.post(
+                gemini_url,
+                headers={"Content-Type": "application/json"},
+                json={"contents": contents, "generationConfig": {"temperature": 0.3, "maxOutputTokens": 512}},
+                timeout=(10, 60),
+            )
+            if resp.status_code == 200:
+                data = resp.json()
+                candidates = data.get("candidates", [])
+                if candidates:
+                    answer = candidates[0]["content"]["parts"][0]["text"].strip()
+                    if answer:
+                        model_used = f"gemini/{config.GEMINI_MODEL}"
+                        logger.info(f"[RAG] Summarize OK ({len(answer)} chars, {model_used})")
+            else:
+                logger.warning(f"[RAG] Gemini returned {resp.status_code}: {resp.text[:200]}")
+        except Exception as e:
+            logger.warning(f"[RAG] Gemini failed: {e}")
+
+    # --- LLM #3: Ollama ---
+    if not answer:
+        read_timeout = min(max(int(config.OLLAMA_TIMEOUT), 60), 120)
+        try:
+            resp = requests.post(
+                f"{config.OLLAMA_URL}/api/generate",
+                json={
+                    "model": config.OLLAMA_SUMMARIZE_MODEL,
+                    "prompt": prompt,
+                    "system": SYSTEM_PROMPT,
+                    "stream": False,
+                    "options": {
+                        "temperature": 0.3,
+                        "num_predict": 512,
+                        "top_p": 0.9,
+                        "repeat_penalty": 1.1,
+                    },
+                },
+                timeout=(10, read_timeout),
+            )
+            if resp.status_code == 200:
+                answer = resp.json().get("response", "").strip()
+                if answer:
+                    model_used = f"ollama/{config.OLLAMA_SUMMARIZE_MODEL}"
+                    logger.info(f"[RAG] Summarize OK ({len(answer)} chars, {model_used})")
+                else:
+                    logger.warning(f"[RAG] Ollama empty response ({config.OLLAMA_SUMMARIZE_MODEL})")
+            else:
+                logger.warning(f"[RAG] Ollama returned {resp.status_code}")
+        except Exception as e:
+            logger.warning(f"[RAG] Ollama failed: {e}")
+
+    # --- Fallback: template ---
     if not answer:
         answer = _template_summary(question, top_reports)
         fallback = True
+        logger.info("[RAG] Using template fallback (no LLM available)")
 
     # Citation extraction + validation
     cited = extract_citations(answer)
@@ -262,6 +332,6 @@ def summarize(question: str, retrieved: List[Dict]) -> Dict:
             "cited_report_ids": citation_result["valid"],
             "hallucinated_ids": citation_result["hallucinated"],
         },
-        "model": config.OLLAMA_SUMMARIZE_MODEL if not fallback else None,
+        "model": model_used,
         "fallback": fallback,
     }

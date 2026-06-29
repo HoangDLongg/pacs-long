@@ -30,7 +30,13 @@ export default function UploadZone({ onUpload, disabled = false }) {
       setProgress(60)
       const result = await onUpload(file)
       setProgress(100)
-      setMessage({ type: 'success', text: result?.message || 'Upload thanh cong' })
+      let msg = result?.message || 'Upload thành công'
+      if (result?.is_update) {
+        msg += ` (Study #${result.study_id} - đã cập nhật)`
+      } else if (result?.study_id) {
+        msg += ` (Study #${result.study_id} - mới)`
+      }
+      setMessage({ type: 'success', text: msg })
     } catch (err) {
       setMessage({ type: 'error', text: err.message || 'Upload that bai' })
     } finally {

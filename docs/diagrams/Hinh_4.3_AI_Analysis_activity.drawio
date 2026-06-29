@@ -1,0 +1,32 @@
+<mxfile host="app.diagrams.net" agent="PACS-DATN" version="24.7.0">
+  <diagram name="Hinh 4.3 - Phan tich anh AI" id="ch4-ai">
+    <mxGraphModel dx="1200" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="s" value="" style="ellipse;fillColor=#000000;strokeColor=none;html=1;" vertex="1" parent="1"><mxGeometry x="313" y="20" width="24" height="24" as="geometry"/></mxCell>
+        <mxCell id="a1" value="Nhận file DICOM&#xa;(luồng nền background)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry x="175" y="64" width="300" height="44" as="geometry"/></mxCell>
+        <mxCell id="a2" value="preprocess_dicom():&#xa;đọc pixel · đảo MONOCHROME1 ·&#xa;resize 224×224 · chuẩn hoá [-1024, 1024]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry x="155" y="132" width="340" height="60" as="geometry"/></mxCell>
+        <mxCell id="a3" value="get_model(): DenseNet121&#xa;(densenet121-res224-all, lazy-load)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry x="175" y="216" width="300" height="44" as="geometry"/></mxCell>
+        <mxCell id="a4" value="Forward: model(tensor)&#xa;→ 18 điểm xác suất bệnh lý" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry x="175" y="284" width="300" height="44" as="geometry"/></mxCell>
+        <mxCell id="loop" value="Duyệt từng nhãn trong 18 bệnh lý" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry x="175" y="352" width="300" height="36" as="geometry"/></mxCell>
+        <mxCell id="d1" value="score &gt; 0.5 ?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1"><mxGeometry x="245" y="412" width="160" height="78" as="geometry"/></mxCell>
+        <mxCell id="add" value="Thêm vào findings&#xa;{disease, confidence}" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1"><mxGeometry x="470" y="424" width="160" height="54" as="geometry"/></mxCell>
+        <mxCell id="a5" value="Sắp xếp findings theo confidence ↓;&#xa;confidence = max(findings)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry x="155" y="524" width="340" height="48" as="geometry"/></mxCell>
+        <mxCell id="a6" value="Lưu bảng ai_analysis&#xa;(findings, predictions JSONB)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1"><mxGeometry x="175" y="596" width="300" height="44" as="geometry"/></mxCell>
+        <mxCell id="e_o" value="" style="ellipse;fillColor=none;strokeColor=#000000;strokeWidth=2;html=1;" vertex="1" parent="1"><mxGeometry x="307" y="668" width="36" height="36" as="geometry"/></mxCell><mxCell id="e_i" value="" style="ellipse;fillColor=#000000;strokeColor=#000000;strokeWidth=2;html=1;" vertex="1" parent="1"><mxGeometry x="313" y="674" width="24" height="24" as="geometry"/></mxCell>
+        <mxCell id="e0" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=1;" edge="1" parent="1" source="s" target="a1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=1;" edge="1" parent="1" source="a1" target="a2"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=1;" edge="1" parent="1" source="a2" target="a3"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=1;" edge="1" parent="1" source="a3" target="a4"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=1;" edge="1" parent="1" source="a4" target="loop"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e5" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=1;" edge="1" parent="1" source="loop" target="d1"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e6" value="có" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=1;" edge="1" parent="1" source="d1" target="add"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e7" value="không / hết nhãn" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=1;" edge="1" parent="1" source="d1" target="a5"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e8" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=1;" edge="1" parent="1" source="add" target="a5"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e9" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=1;" edge="1" parent="1" source="a5" target="a6"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e10" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;endArrow=block;html=1;" edge="1" parent="1" source="a6" target="e_o"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -1,0 +1,83 @@
+version: '3.8'
+
+services:
+  # ── PACS RAG Chatbot Service ───────────────────────────
+  chatbot-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: pacs-chatbot-service
+    ports:
+      - "8001:8001"
+    environment:
+      - POSTGRES_USER=pacs
+      - POSTGRES_PASSWORD=pacs_pass
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_DB=pacs_rag
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - OLLAMA_MODEL=qwen2.5-coder:7b
+      - REDIS_URL=redis://redis:6379/0
+      - EMBEDDING_MODEL=intfloat/multilingual-e5-large
+      - EMBEDDING_DEVICE=cpu
+    depends_on:
+      - postgres
+      - redis
+      - ollama
+    volumes:
+      - ./app:/app/app
+      - chatbot_models:/app/models
+    networks:
+      - pacs-network
+    restart: unless-stopped
+
+  # ── PostgreSQL with pgvector ───────────────────────────
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: pacs-postgres
+    environment:
+      - POSTGRES_USER=pacs
+      - POSTGRES_PASSWORD=pacs_pass
+      - POSTGRES_DB=pacs_rag
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - pacs-network
+    restart: unless-stopped
+
+  # ── Redis Cache ────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: pacs-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - pacs-network
+    restart: unless-stopped
+
+  # ── Ollama LLM Server ─────────────────────────────────
+  ollama:
+    image: ollama/ollama:latest
+    container_name: pacs-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - pacs-network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+  ollama_data:
+  chatbot_models:
+
+networks:
+  pacs-network:
+    driver: bridge

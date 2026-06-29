@@ -3,7 +3,7 @@ core/pdf_extractor.py — PDF text extraction + OCR tiếng Việt.
 
 Hỗ trợ:
 - Text extraction từ PDF thông thường (PyMuPDF)
-- OCR cho PDF scan (Tesseract + pytesseract)
+- OCR fallback cho PDF scan: PaddleOCR (ưu tiên) → Tesseract → EasyOCR
 - Tiếng Việt + tiếng Anh
 
 Dependencies:
@@ -103,47 +103,133 @@ def _extract_text_direct(pdf_path: str) -> str:
 
 
 def _extract_text_ocr(pdf_path: str) -> str:
-    """OCR PDF scan bằng Tesseract."""
-    try:
-        import fitz  # PyMuPDF
-        import pytesseract
-        from PIL import Image
-    except ImportError as e:
-        logger.warning("OCR dependencies not installed: %s. Run: pip install pymupdf pytesseract Pillow", e)
+    """OCR PDF scan — tự động chọn engine: Tesseract > PaddleOCR > EasyOCR."""
+    import fitz  # PyMuPDF
+    from PIL import Image
+
+    engine = _detect_ocr_engine()
+    logger.info("[OCR] Using engine: %s", engine)
+
+    if engine == "none":
+        logger.warning("[OCR] No OCR engine available. Install: pip install paddleocr")
         return ""
-    
-    # Kiểm tra Tesseract có sẵn không
-    try:
-        pytesseract.get_tesseract_version()
-    except Exception:
-        logger.warning("Tesseract OCR not found. Install from: https://github.com/UB-Mannheim/tesseract/wiki")
-        return ""
-    
+
     try:
         doc = fitz.open(pdf_path)
         text_parts = []
-        
+
         for page_num in range(len(doc)):
             page = doc.load_page(page_num)
-            
-            # Render page thành ảnh
             mat = fitz.Matrix(OCR_DPI / 72, OCR_DPI / 72)
             pix = page.get_pixmap(matrix=mat)
-            
-            # Chuyển thành PIL Image
             img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
-            
-            # OCR
-            page_text = pytesseract.image_to_string(img, lang=OCR_LANGUAGE)
+
+            page_text = ""
+
+            if engine == "tesseract":
+                import pytesseract
+                page_text = pytesseract.image_to_string(img, lang=OCR_LANGUAGE)
+
+            elif engine == "paddle":
+                import numpy as np
+                img_array = np.array(img)
+                ocr = _get_paddle_ocr()
+                try:
+                    results = ocr.predict(img_array)
+                except AttributeError:
+                    results = ocr.ocr(img_array, cls=True)
+                lines = []
+                for res in results or []:
+                    if hasattr(res, 'rec_texts'):
+                        lines.extend(res.rec_texts)
+                    elif isinstance(res, (list, tuple)):
+                        for item in res:
+                            if isinstance(item, (list, tuple)) and len(item) >= 2:
+                                text_part = item[1]
+                                if isinstance(text_part, (list, tuple)) and text_part:
+                                    lines.append(str(text_part[0]))
+                                else:
+                                    lines.append(str(text_part))
+                page_text = "\n".join(lines)
+
+            elif engine == "easyocr":
+                import numpy as np
+                img_array = np.array(img)
+                results = _get_easyocr_reader().readtext(img_array, detail=0)
+                page_text = "\n".join(results)
+
             if page_text.strip():
                 text_parts.append(page_text)
-        
+
         doc.close()
         return "\n\n".join(text_parts)
-        
+
     except Exception as e:
         logger.error("OCR extraction failed: %s", e)
         return ""
+
+
+# ── OCR Engine Detection (singleton) ──────────────────────────────
+
+_ocr_engine = None
+_paddle_ocr = None
+_easyocr_reader = None
+
+
+def _detect_ocr_engine() -> str:
+    """Detect OCR engine: paddle > tesseract > easyocr > none."""
+    global _ocr_engine
+    if _ocr_engine is not None:
+        return _ocr_engine
+
+    # 1. PaddleOCR (ưu tiên tiếng Việt)
+    try:
+        from paddleocr import PaddleOCR  # noqa: F401
+        _ocr_engine = "paddle"
+        return _ocr_engine
+    except ImportError:
+        pass
+
+    # 2. Tesseract
+    try:
+        import pytesseract
+        pytesseract.get_tesseract_version()
+        _ocr_engine = "tesseract"
+        return _ocr_engine
+    except Exception:
+        pass
+
+    # 3. EasyOCR
+    try:
+        import easyocr
+        _ocr_engine = "easyocr"
+        return _ocr_engine
+    except ImportError:
+        pass
+
+    _ocr_engine = "none"
+    return _ocr_engine
+
+
+def _get_paddle_ocr():
+    global _paddle_ocr
+    if _paddle_ocr is None:
+        from paddleocr import PaddleOCR
+        _paddle_ocr = PaddleOCR(
+            use_doc_orientation_classify=False,
+            use_doc_unwarping=False,
+            use_textline_orientation=False,
+            lang='vi',
+        )
+    return _paddle_ocr
+
+
+def _get_easyocr_reader():
+    global _easyocr_reader
+    if _easyocr_reader is None:
+        import easyocr
+        _easyocr_reader = easyocr.Reader(['vi', 'en'], gpu=False)
+    return _easyocr_reader
 
 
 def _clean_text(text: str) -> str:

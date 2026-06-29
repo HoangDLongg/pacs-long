@@ -4,12 +4,6 @@
 
 import { useState } from 'react'
 
-const TEST_ACCOUNTS = [
-  { username: 'admin',     password: 'admin123',  label: 'Admin'          },
-  { username: 'dr.nam',    password: 'doctor123', label: 'Bac si'         },
-  { username: 'tech.hung', password: 'tech123',   label: 'Ky thuat vien' },
-]
-
 export default function LoginForm({ onSubmit, loading, error }) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -18,11 +12,6 @@ export default function LoginForm({ onSubmit, loading, error }) {
     e.preventDefault()
     if (!username.trim() || !password) return
     onSubmit(username.trim(), password)
-  }
-
-  function fillTestAccount(account) {
-    setUsername(account.username)
-    setPassword(account.password)
   }
 
   return (
@@ -83,34 +72,6 @@ export default function LoginForm({ onSubmit, loading, error }) {
           </button>
         </div>
       </form>
-
-      {/* Divider */}
-      <div className="login-form__divider" />
-
-      {/* Test accounts */}
-      <div>
-        <p className="login-form__test-label">
-          Test nhanh
-        </p>
-        <div className="login-form__test-row">
-          {TEST_ACCOUNTS.map(account => (
-            <button
-              key={account.username}
-              type="button"
-              onClick={() => fillTestAccount(account)}
-              disabled={loading}
-              className="login-form__test-btn"
-            >
-              <div className="login-form__test-username">
-                {account.username}
-              </div>
-              <div className="login-form__test-role">
-                {account.label}
-              </div>
-            </button>
-          ))}
-        </div>
-      </div>
     </div>
   )
 }

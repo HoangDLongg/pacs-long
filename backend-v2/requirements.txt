@@ -21,5 +21,13 @@ google-generativeai>=0.7.0
 # PDF extraction + OCR
 pymupdf>=1.24.0
 pytesseract>=0.3.10
+easyocr>=1.7.0
+paddleocr>=3.1.0
+paddlepaddle>=3.0.0
 Pillow>=10.0.0
 fpdf2>=2.7.0
+# AI Chest X-ray Analysis
+torch>=2.0.0
+torchxrayvision>=1.0.0
+scikit-image>=0.20.0
+opencv-python>=4.8.0

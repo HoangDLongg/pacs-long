@@ -1,8 +1,11 @@
 /**
- * pages/Chat/index.jsx — Chat page rebuild với markdown rendering + quick actions
+ * pages/Chat/index.jsx — PACS++ AI Chat
+ *
+ * Minimalist Linear-style. Clean typography, restrained spacing.
+ * Dials: VARIANCE=5, MOTION=3, DENSITY=3
  */
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import AppIcon from "@/components/ui/AppIcon";
 import StatusBadge from "@/components/shared/StatusBadge";
@@ -16,7 +19,8 @@ import {
 } from "../../api/chat";
 import "./chat.css";
 
-// ── Helpers ────────────────────────────────────────────────────────────────
+// ── Helpers ────────────────────────────────────────────────────────
+
 function formatDate(dateStr) {
   if (!dateStr) return "—";
   try {
@@ -38,25 +42,35 @@ function formatTime(dateStr) {
   }
 }
 
-// Simple markdown → HTML (bold, italic, code, lists)
 function renderMarkdown(text) {
   if (!text) return "";
-  let html = text
-    // Bold: **text** hoặc __text__
+  // Escape HTML to prevent XSS
+  const escaped = text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+  return escaped
     .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
     .replace(/__(.*?)__/g, "<strong>$1</strong>")
-    // Italic: *text* hoặc _text_
     .replace(/\*(.*?)\*/g, "<em>$1</em>")
     .replace(/_(.*?)_/g, "<em>$1</em>")
-    // Inline code: `code`
     .replace(/`(.*?)`/g, "<code>$1</code>")
-    // Line breaks
     .replace(/\n/g, "<br/>");
-
-  return html;
 }
 
-// ── ChatMessage Component ──────────────────────────────────────────────────
+// ── Quick Actions ──────────────────────────────────────────────────
+
+const QUICK_ACTIONS = [
+  { label: "Tìm bệnh nhân", query: "Tìm bệnh nhân Nguyễn Văn A" },
+  { label: "Thống kê tháng này", query: "Tháng này có bao nhiêu ca chụp?" },
+  { label: "Ca chụp gần đây", query: "Cho tôi xem 10 ca chụp gần đây" },
+  { label: "CT não tháng 5", query: "Tìm ca CT não trong tháng 5" },
+];
+
+// ── Sub-components ─────────────────────────────────────────────────
+
 function ChatMessage({ message, isUser, isSystem }) {
   const avatarLabel = isUser ? "U" : "AI";
   const msgClass = isUser ? "user" : isSystem ? "system" : "assistant";
@@ -67,9 +81,9 @@ function ChatMessage({ message, isUser, isSystem }) {
       <div className="chat-bubble">
         {message.isLoading ? (
           <div className="chat-loading">
-            <div className="dot"></div>
-            <div className="dot"></div>
-            <div className="dot"></div>
+            <div className="dot" />
+            <div className="dot" />
+            <div className="dot" />
           </div>
         ) : (
           <div
@@ -87,89 +101,110 @@ function ChatMessage({ message, isUser, isSystem }) {
   );
 }
 
-// ── ChatWorklist — dùng data-table giống Worklist page ─────────────────────
 function ChatWorklist({ studies, navigate }) {
-  if (!studies || studies.length === 0) return null;
+  if (!studies?.length) return null;
+
+  const MAX_DISPLAY = 4;
+  const displayed = studies.slice(0, MAX_DISPLAY);
+  const hasMore = studies.length > MAX_DISPLAY;
 
   return (
     <div className="chat-worklist">
-      <h4>Ca chụp liên quan ({studies.length})</h4>
-      <table className="data-table">
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>Tên bệnh nhân</th>
-            <th>Ngày chụp</th>
-            <th>Modality</th>
-            <th>Trạng thái</th>
-            <th>Hành động</th>
-          </tr>
-        </thead>
-        <tbody>
-          {studies.map((study, idx) => (
-            <tr key={study.id || study.study_id || idx}>
-              <td>{idx + 1}</td>
-              <td>{study.patient_name || "—"}</td>
-              <td>{formatDate(study.study_date)}</td>
-              <td>{study.modality || "—"}</td>
-              <td>
+      <div className="worklist-header">
+        <span className="worklist-title">Ca chụp liên quan</span>
+        <span className="worklist-count">{studies.length} ca</span>
+      </div>
+      <div className="worklist-cards">
+        {displayed.map((study, idx) => {
+          const sid = study.id || study.study_id;
+          const conclusion = study.conclusion || "";
+          const shortConclusion = conclusion.length > 80 ? conclusion.substring(0, 80) + "..." : conclusion;
+
+          return (
+            <div key={sid || idx} className="worklist-card">
+              <div className="worklist-card__top">
+                <span className="worklist-card__patient">{study.patient_name || "—"}</span>
+                <span className="worklist-card__date">{formatDate(study.study_date)}</span>
+              </div>
+              <div className="worklist-card__info">
+                <span className="worklist-card__modality">{study.modality || "—"}</span>
+                {study.body_part && <span className="worklist-card__bodypart">{study.body_part}</span>}
                 <StatusBadge status={study.status} />
-              </td>
-              <td>
-                <div className="data-table__actions">
-                  <button
-                    className="data-table__btn data-table__btn--primary"
-                    onClick={() =>
-                      navigate(`/viewer/${study.id || study.study_id}`)
-                    }
-                  >
-                    <AppIcon name="view" size={14} />
-                    Xem
-                  </button>
-                  <button
-                    className="data-table__btn"
-                    onClick={() =>
-                      navigate(`/report/${study.id || study.study_id}`)
-                    }
-                  >
-                    <AppIcon name="report" size={14} />
-                    Báo cáo
-                  </button>
+              </div>
+              {shortConclusion && (
+                <div className="worklist-card__conclusion" title={conclusion}>
+                  {shortConclusion}
                 </div>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+              )}
+              <div className="worklist-card__actions">
+                <button
+                  className="worklist-card__btn"
+                  onClick={() => navigate(`/viewer/${sid}`)}
+                >
+                  <AppIcon name="view" size={12} /> Xem
+                </button>
+                <button
+                  className="worklist-card__btn"
+                  onClick={() => navigate(`/report/${sid}`)}
+                >
+                  <AppIcon name="report" size={12} /> Báo cáo
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {hasMore && (
+        <div className="worklist-more">
+          +{studies.length - MAX_DISPLAY} ca khác — <button className="worklist-more__btn" onClick={() => navigate("/worklist")}>Xem tất cả</button>
+        </div>
+      )}
     </div>
   );
 }
 
-// ── Quick Actions ──────────────────────────────────────────────────────────
-const QUICK_ACTIONS = [
-  { label: "Tìm bệnh nhân", query: "Tìm bệnh nhân Nguyễn Văn A" },
-  { label: "Thống kê tháng này", query: "Tháng này có bao nhiêu ca chụp?" },
-  { label: "Xem ca chụp gần đây", query: "Cho tôi xem 10 ca chụp gần đây" },
-  { label: "Ca CT não", query: "Tìm ca CT não trong tháng 5" },
-];
-
-function QuickActions({ onSelect }) {
+function SessionList({ sessions, activeSession, onSelect, onDelete, onNew }) {
   return (
-    <div className="quick-actions">
-      {QUICK_ACTIONS.map((action, idx) => (
-        <button
-          key={idx}
-          className="quick-action-btn"
-          onClick={() => onSelect(action.query)}
-        >
-          {action.label}
+    <div className="session-list">
+      <div className="session-header">
+        <h3>Hội thoại</h3>
+        <button className="btn-new-chat" onClick={onNew}>
+          <AppIcon name="plus" size={14} />
+          Mới
         </button>
-      ))}
+      </div>
+      <div className="session-items">
+        {sessions.map((session) => (
+          <div
+            key={session.id}
+            className={`session-item ${activeSession === session.id ? "active" : ""}`}
+            onClick={() => onSelect(session.id)}
+          >
+            <div className="session-title">
+              {session.title || "Hội thoại mới"}
+            </div>
+            <div className="session-meta">
+              <span>{session.turn_count || 0} tin nhắn</span>
+              <button
+                className="btn-delete-session"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDelete(session.id);
+                }}
+              >
+                <AppIcon name="delete" size={12} />
+              </button>
+            </div>
+          </div>
+        ))}
+        {sessions.length === 0 && (
+          <div className="session-empty">Chưa có hội thoại</div>
+        )}
+      </div>
     </div>
   );
 }
 
-// ── ChatInput Component ────────────────────────────────────────────────────
 function ChatInput({ onSend, onUploadPDF, isLoading }) {
   const [message, setMessage] = useState("");
   const fileInputRef = useRef(null);
@@ -193,11 +228,7 @@ function ChatInput({ onSend, onUploadPDF, isLoading }) {
     const file = e.target.files[0];
     if (file) {
       const name = file.name.toLowerCase();
-      if (
-        name.endsWith(".pdf") ||
-        name.endsWith(".dcm") ||
-        name.endsWith(".txt")
-      ) {
+      if (name.endsWith(".pdf") || name.endsWith(".txt")) {
         onUploadPDF(file);
         e.target.value = "";
       }
@@ -212,15 +243,15 @@ function ChatInput({ onSend, onUploadPDF, isLoading }) {
           className="btn-upload-pdf"
           onClick={() => fileInputRef.current?.click()}
           disabled={isLoading}
-          title="Upload PDF/DICOM/TXT"
+          title="Upload PDF / DICOM / TXT"
         >
-          <AppIcon name="upload" size={18} />
+          <AppIcon name="upload" size={16} />
         </button>
         <input
           type="file"
           ref={fileInputRef}
           onChange={handleFileChange}
-          accept=".pdf,.dcm,.txt"
+          accept=".pdf,.txt"
           style={{ display: "none" }}
         />
         <input
@@ -229,7 +260,7 @@ function ChatInput({ onSend, onUploadPDF, isLoading }) {
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           onKeyDown={handleKeyDown}
-          placeholder="Nhập câu hỏi về bệnh nhân, thống kê, hoặc tìm kiếm..."
+          placeholder="Hỏi về bệnh nhân, thống kê, tìm kiếm..."
           disabled={isLoading}
         />
         <button
@@ -237,58 +268,15 @@ function ChatInput({ onSend, onUploadPDF, isLoading }) {
           className="btn-send"
           disabled={!message.trim() || isLoading}
         >
-          <AppIcon name="send" size={18} />
+          <AppIcon name="send" size={16} />
         </button>
       </div>
     </form>
   );
 }
 
-// ── SessionList Component ──────────────────────────────────────────────────
-function SessionList({ sessions, activeSession, onSelect, onDelete, onNew }) {
-  return (
-    <div className="session-list">
-      <div className="session-header">
-        <h3>Hội thoại</h3>
-        <button className="btn-new-chat" onClick={onNew}>
-          + Mới
-        </button>
-      </div>
-      <div className="session-items">
-        {sessions.map((session) => (
-          <div
-            key={session.id}
-            className={`session-item ${
-              activeSession === session.id ? "active" : ""
-            }`}
-            onClick={() => onSelect(session.id)}
-          >
-            <div className="session-title">
-              {session.title || "Hội thoại mới"}
-            </div>
-            <div className="session-meta">
-              <span>{session.turn_count || 0} tin nhắn</span>
-              <button
-                className="btn-delete-session"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDelete(session.id);
-                }}
-              >
-                <AppIcon name="delete" size={14} />
-              </button>
-            </div>
-          </div>
-        ))}
-        {sessions.length === 0 && (
-          <div className="session-empty">Chưa có hội thoại nào</div>
-        )}
-      </div>
-    </div>
-  );
-}
+// ── Main Page ──────────────────────────────────────────────────────
 
-// ── Main Chat Page ─────────────────────────────────────────────────────────
 export default function ChatPage() {
   const navigate = useNavigate();
   const [sessions, setSessions] = useState([]);
@@ -298,12 +286,10 @@ export default function ChatPage() {
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef(null);
 
-  // Load sessions
   useEffect(() => {
     loadSessions();
   }, []);
 
-  // Auto scroll to bottom
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
@@ -322,7 +308,6 @@ export default function ChatPage() {
       const data = await getSession(sessionId);
       setActiveSession(sessionId);
 
-      // Convert turns to messages format
       const msgs = [];
       for (const turn of data.turns) {
         msgs.push({
@@ -341,7 +326,14 @@ export default function ChatPage() {
         });
       }
       setMessages(msgs);
-      setStudies([]);
+      // Restore worklist from last assistant turn metadata
+      const lastTurn = data.turns?.[data.turns.length - 1];
+      const savedStudies = lastTurn?.metadata?.studies;
+      if (Array.isArray(savedStudies) && savedStudies.length) {
+        setStudies(savedStudies);
+      } else {
+        setStudies([]);
+      }
     } catch (err) {
       console.error("Failed to load session:", err);
     }
@@ -361,7 +353,6 @@ export default function ChatPage() {
 
   const handleDeleteSession = async (sessionId) => {
     if (!window.confirm("Xóa hội thoại này?")) return;
-
     try {
       await deleteSession(sessionId);
       setSessions((prev) => prev.filter((s) => s.id !== sessionId));
@@ -375,9 +366,9 @@ export default function ChatPage() {
     }
   };
 
-  const handleSendMessage = async (message) => {
-    // Tạo session nếu chưa có
+  const handleSendMessage = useCallback(async (message) => {
     let sessionId = activeSession;
+
     if (!sessionId) {
       try {
         const session = await createSession();
@@ -390,7 +381,7 @@ export default function ChatPage() {
           ...prev,
           {
             id: `error-${Date.now()}`,
-            content: `Lỗi tạo session: ${err.message}. Hãy đăng nhập lại.`,
+            content: `Lỗi tạo session: ${err.message}`,
             isUser: false,
             isSystem: true,
           },
@@ -399,7 +390,6 @@ export default function ChatPage() {
       }
     }
 
-    // Thêm user message
     const userMsg = {
       id: `user-${Date.now()}`,
       content: message,
@@ -408,9 +398,9 @@ export default function ChatPage() {
     };
     setMessages((prev) => [...prev, userMsg]);
 
-    // Thêm placeholder cho assistant
+    const assistantMsgId = `assistant-${Date.now()}`;
     const assistantMsg = {
-      id: `assistant-${Date.now()}`,
+      id: assistantMsgId,
       content: "",
       isUser: false,
       isLoading: true,
@@ -419,22 +409,20 @@ export default function ChatPage() {
     setMessages((prev) => [...prev, assistantMsg]);
     setIsLoading(true);
 
-    // Gửi message qua SSE
     let fullContent = "";
 
     await sendMessage(sessionId, message, null, {
       onMetadata: (data) => {
-        if (data.studies) {
-          setStudies(data.studies);
-        }
+        setStudies(data.studies?.length ? data.studies : []);
       },
       onChunk: (chunk) => {
         fullContent += chunk;
         setMessages((prev) => {
           const updated = [...prev];
-          const last = updated[updated.length - 1];
-          if (last && !last.isUser) {
-            last.content = fullContent;
+          const lastIdx = updated.length - 1;
+          if (lastIdx >= 0 && !updated[lastIdx].isUser) {
+            // Clone the message object to trigger React re-render
+            updated[lastIdx] = { ...updated[lastIdx], content: fullContent };
           }
           return updated;
         });
@@ -442,9 +430,11 @@ export default function ChatPage() {
       onDone: () => {
         setMessages((prev) => {
           const updated = [...prev];
-          const last = updated[updated.length - 1];
-          if (last && !last.isUser) {
-            last.isLoading = false;
+          const lastIdx = updated.length - 1;
+          if (lastIdx >= 0 && !updated[lastIdx].isUser) {
+            // Clone and mark as done; use fallback if answer is empty
+            const finalContent = fullContent || "Không có phản hồi từ hệ thống. Vui lòng thử lại.";
+            updated[lastIdx] = { ...updated[lastIdx], content: finalContent, isLoading: false };
           }
           return updated;
         });
@@ -455,41 +445,42 @@ export default function ChatPage() {
         console.error("Send message failed:", err);
         setMessages((prev) => {
           const updated = [...prev];
-          const last = updated[updated.length - 1];
-          if (last && !last.isUser) {
-            last.content = `Lỗi: ${err.message}`;
-            last.isLoading = false;
+          const lastIdx = updated.length - 1;
+          if (lastIdx >= 0 && !updated[lastIdx].isUser) {
+            updated[lastIdx] = {
+              ...updated[lastIdx],
+              content: `Lỗi: ${err.message}`,
+              isLoading: false,
+            };
           }
           return updated;
         });
         setIsLoading(false);
       },
     });
-  };
+  }, [activeSession]);
 
   const handleUploadPDF = async (file) => {
     let sessionId = activeSession;
     if (!sessionId) {
-      const session = await createSession();
-      sessionId = session.id;
-      setActiveSession(sessionId);
-      setSessions((prev) => [session, ...prev]);
+      try {
+        const session = await createSession();
+        sessionId = session.id;
+        setActiveSession(sessionId);
+        setSessions((prev) => [session, ...prev]);
+      } catch (err) {
+        console.error("Failed to create session:", err);
+        return;
+      }
     }
 
     setIsLoading(true);
     try {
       const result = await uploadPDF(sessionId, file);
-
-      // Thông báo ingest thành công
       const isDicom = file.name.toLowerCase().endsWith(".dcm");
-      const fileType = isDicom
-        ? "DICOM"
-        : file.name.toLowerCase().endsWith(".txt")
-        ? "TXT"
-        : "PDF";
-      const chunkInfo = result.total_chunks
-        ? ` (${result.total_chunks} chunks)`
-        : "";
+      const fileType = isDicom ? "DICOM" : file.name.toLowerCase().endsWith(".txt") ? "TXT" : "PDF";
+      const chunkInfo = result.total_chunks ? ` (${result.total_chunks} chunks)` : "";
+
       setMessages((prev) => [
         ...prev,
         {
@@ -505,7 +496,7 @@ export default function ChatPage() {
         ...prev,
         {
           id: `error-${Date.now()}`,
-          content: `Lỗi upload file: ${err.message}`,
+          content: `Lỗi upload: ${err.message}`,
           isUser: false,
           isSystem: true,
           timestamp: new Date().toISOString(),
@@ -516,13 +507,8 @@ export default function ChatPage() {
     }
   };
 
-  const handleQuickAction = (query) => {
-    handleSendMessage(query);
-  };
-
   return (
     <div className="chat-page">
-      {/* Sidebar - Session List */}
       <div className="chat-sidebar">
         <SessionList
           sessions={sessions}
@@ -533,34 +519,37 @@ export default function ChatPage() {
         />
       </div>
 
-      {/* Main Chat Area */}
       <div className="chat-main">
-        {/* Chat Header */}
         <div className="chat-header">
-          <h2>PACS++ AI Assistant</h2>
+          <h2>PACS++ AI</h2>
           {activeSession && (
-            <span style={{ fontSize: "12px", color: "var(--text-secondary)" }}>
-              Session #{activeSession}
-            </span>
+            <span>#{activeSession}</span>
           )}
         </div>
 
-        {/* Messages */}
         <div className="chat-messages">
           {messages.length === 0 && (
             <div className="chat-welcome">
-              <h3>Chào mừng đến PACS++ AI Assistant</h3>
-              <p>Tôi có thể giúp bạn:</p>
+              <h3>PACS++ AI Assistant</h3>
+              <p>Hỗ trợ truy vấn bệnh nhân, thống kê và tìm kiếm y khoa</p>
               <ul>
                 <li>Tìm thông tin bệnh nhân</li>
                 <li>Thống kê số lượng ca chụp</li>
                 <li>Tìm kiếm báo cáo theo nội dung</li>
-                <li>Phân tích file PDF / DICOM / TXT</li>
+                <li>Phân tích file PDF / DICOM</li>
               </ul>
-              <QuickActions onSelect={handleQuickAction} />
-              <p className="hint">
-                Nhập câu hỏi hoặc upload PDF/DICOM/TXT để bắt đầu
-              </p>
+              <div className="quick-actions">
+                {QUICK_ACTIONS.map((action, idx) => (
+                  <button
+                    key={idx}
+                    className="quick-action-btn"
+                    onClick={() => handleSendMessage(action.query)}
+                  >
+                    {action.label}
+                  </button>
+                ))}
+              </div>
+              <p className="hint">Nhập câu hỏi hoặc upload file để bắt đầu</p>
             </div>
           )}
 
@@ -576,10 +565,8 @@ export default function ChatPage() {
           <div ref={messagesEndRef} />
         </div>
 
-        {/* Worklist */}
         <ChatWorklist studies={studies} navigate={navigate} />
 
-        {/* Input */}
         <ChatInput
           onSend={handleSendMessage}
           onUploadPDF={handleUploadPDF}

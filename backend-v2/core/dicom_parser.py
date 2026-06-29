@@ -179,37 +179,63 @@ class DicomParser:
 
     @classmethod
     def _extract_ocr_text(cls, ds) -> str:
-        """OCR từ burned-in text trong DICOM image."""
+        """OCR từ burned-in text trong DICOM image — Tesseract > PaddleOCR > EasyOCR."""
         try:
             from PIL import Image
-            import pytesseract
             import numpy as np
         except ImportError:
-            logger.warning("OCR dependencies not available")
+            logger.warning("PIL/numpy not available for OCR")
             return ""
-        
+
         try:
             pixel_array = ds.pixel_array
-            
+
             # Normalize
             if pixel_array.dtype != np.uint8:
-                pixel_array = ((pixel_array - pixel_array.min()) / 
+                pixel_array = ((pixel_array - pixel_array.min()) /
                               (pixel_array.max() - pixel_array.min()) * 255).astype(np.uint8)
-            
+
             if len(pixel_array.shape) == 2:
                 image = Image.fromarray(pixel_array, mode='L')
             elif len(pixel_array.shape) == 3:
                 image = Image.fromarray(pixel_array, mode='RGB')
             else:
                 return ""
-            
-            text = pytesseract.image_to_string(image, lang="vie+eng")
-            if text and text.strip():
-                logger.info("DICOM OCR extracted %d chars", len(text))
-                return text.strip()
-            
+
+            img_array = np.array(image)
+
+            # 1. Tesseract
+            try:
+                import pytesseract
+                pytesseract.get_tesseract_version()
+                text = pytesseract.image_to_string(image, lang="vie+eng")
+                if text and text.strip():
+                    logger.info("DICOM OCR (Tesseract) extracted %d chars", len(text))
+                    return text.strip()
+            except Exception:
+                pass
+
+            # 2. PaddleOCR (disabled - v3 incompatible)
+            # try:
+            #     from paddleocr import PaddleOCR
+            #     ...
+
+            # 3. EasyOCR
+            try:
+                import easyocr
+                reader = easyocr.Reader(['vi', 'en'], gpu=False)
+                results = reader.readtext(img_array, detail=0)
+                text = "\n".join(results)
+                if text and text.strip():
+                    logger.info("DICOM OCR (EasyOCR) extracted %d chars", len(text))
+                    return text.strip()
+            except ImportError:
+                logger.warning("No OCR engine available. Install: pip install paddleocr")
+            except Exception as e:
+                logger.warning("EasyOCR failed: %s", e)
+
             return ""
-            
+
         except Exception as e:
             logger.error("DICOM OCR failed: %s", e)
             return ""

@@ -25,6 +25,33 @@ services:
       - ./orthanc/orthanc.json:/etc/orthanc/orthanc.json:ro
       - orthanc_data:/var/lib/orthanc/db
 
+  # pgAdmin — xem schema, vẽ ERD (Hình 3.43): http://localhost:5050
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: pacs_pgadmin
+    restart: unless-stopped
+    ports:
+      - "${PGADMIN_PORT:-5050}:80"
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@example.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-admin}
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+      DB_USER: ${DB_USER:-pacs_user}
+      DB_PASS: ${DB_PASS:?DB_PASS must be set in .env}
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+      - ./pgadmin/servers.json:/pgadmin4/servers.json:ro
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        echo "postgres:5432:*:$${DB_USER:-pacs_user}:$${DB_PASS}" > /var/lib/pgadmin/pgpass
+        chmod 600 /var/lib/pgadmin/pgpass
+        exec /entrypoint.sh
+    depends_on:
+      - postgres
+
   # ========== Dev-only services (Task 3.1) ==========
   backend:
     build: ./backend-v2
@@ -39,7 +66,7 @@ services:
       DB_NAME: ${DB_NAME:-pacs_db}
       DB_USER: ${DB_USER:-pacs_user}
       DB_PASS: ${DB_PASS:?DB_PASS must be set in .env}
-      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
+      JWT_SECRET: ${JWT_SECRET:-dev_jwt_secret_change_me}
       ORTHANC_URL: http://orthanc:8042
       OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
       NL2SQL_ENABLED: "false"
@@ -67,3 +94,4 @@ services:
 volumes:
   postgres_data:
   orthanc_data:
+  pgadmin_data:

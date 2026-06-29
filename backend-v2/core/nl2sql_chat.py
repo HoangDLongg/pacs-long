@@ -104,6 +104,26 @@ SQL_PROMPT_TEMPLATE = """Bạn là chuyên gia SQL cho hệ thống PACS y tế.
 - Dùng ILIKE cho tìm kiếm text (hỗ trợ tiếng Việt)
 - Mặc định LIMIT 100 nếu không có aggregate
 
+## Ví dụ (FEW-SHOT EXAMPLES)
+
+Câu hỏi: "Tháng 5 có bao nhiêu ca chụp?"
+```json
+{
+  "sql": "SELECT COUNT(*) as total_studies FROM studies WHERE EXTRACT(MONTH FROM study_date) = 5",
+  "explanation": "Đếm số lượng ca chụp trong tháng 5",
+  "confidence": 0.95
+}
+```
+
+Câu hỏi: "các ca chụp trong tháng 5"
+```json
+{
+  "sql": "SELECT p.full_name, s.study_date, s.modality, dr.findings FROM studies s JOIN patients p ON s.patient_id = p.id LEFT JOIN diagnostic_reports dr ON dr.study_id = s.id WHERE EXTRACT(MONTH FROM s.study_date) = 5 LIMIT 50",
+  "explanation": "Lấy danh sách ca chụp tháng 5 kèm thông tin bệnh nhân và kết quả chẩn đoán",
+  "confidence": 0.95
+}
+```
+
 ## Output (CHỈ JSON, không giải thích thêm)
 """
 

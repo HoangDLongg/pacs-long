@@ -1,0 +1,108 @@
+<mxfile host="65bd71144e">
+    <diagram name="Hình 3.27 - UC03 Import PDF" id="uc03-seq">
+        <mxGraphModel dx="974" dy="777" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="820" pageHeight="441" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="outer" value="frame" style="shape=umlFrame;whiteSpace=wrap;html=1;width=120;height=30;boundedLbl=1;verticalAlign=top;align=left;spacingLeft=5;" parent="1" vertex="1">
+                    <mxGeometry x="15" y="31" width="645" height="386" as="geometry"/>
+                </mxCell>
+                <mxCell id="p0" value="Admin" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;" parent="1" vertex="1">
+                    <mxGeometry x="40" y="42" width="30" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1" value="Form_ImportPDF" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;" parent="1" vertex="1">
+                    <mxGeometry x="185" y="42" width="115" height="376" as="geometry"/>
+                </mxCell>
+                <mxCell id="2" value="" style="html=1;points=[[0,0,0,0,5],[0,1,0,0,-5],[1,0,0,0,5],[1,1,0,0,-5]];perimeter=orthogonalPerimeter;outlineConnect=0;targetShapes=umlLifeline;portConstraint=eastwest;newEdgeStyle={&quot;curved&quot;:0,&quot;rounded&quot;:0};" vertex="1" parent="p1">
+                    <mxGeometry x="52.5" y="48" width="10" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="12" value="" style="html=1;points=[[0,0,0,0,5],[0,1,0,0,-5],[1,0,0,0,5],[1,1,0,0,-5]];perimeter=orthogonalPerimeter;outlineConnect=0;targetShapes=umlLifeline;portConstraint=eastwest;newEdgeStyle={&quot;curved&quot;:0,&quot;rounded&quot;:0};" vertex="1" parent="p1">
+                    <mxGeometry x="52.5" y="268" width="10" height="43" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2" value="ctrl_ImportPDF" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;" parent="1" vertex="1">
+                    <mxGeometry x="330" y="42" width="115" height="376" as="geometry"/>
+                </mxCell>
+                <mxCell id="6" value="" style="html=1;points=[[0,0,0,0,5],[0,1,0,0,-5],[1,0,0,0,5],[1,1,0,0,-5]];perimeter=orthogonalPerimeter;outlineConnect=0;targetShapes=umlLifeline;portConstraint=eastwest;newEdgeStyle={&quot;curved&quot;:0,&quot;rounded&quot;:0};" vertex="1" parent="p2">
+                    <mxGeometry x="52.5" y="48" width="10" height="53" as="geometry"/>
+                </mxCell>
+                <mxCell id="7" value="" style="html=1;points=[[0,0,0,0,5],[0,1,0,0,-5],[1,0,0,0,5],[1,1,0,0,-5]];perimeter=orthogonalPerimeter;outlineConnect=0;targetShapes=umlLifeline;portConstraint=eastwest;newEdgeStyle={&quot;curved&quot;:0,&quot;rounded&quot;:0};" vertex="1" parent="p2">
+                    <mxGeometry x="52.5" y="128" width="10" height="21" as="geometry"/>
+                </mxCell>
+                <mxCell id="9" value="" style="html=1;points=[[0,0,0,0,5],[0,1,0,0,-5],[1,0,0,0,5],[1,1,0,0,-5]];perimeter=orthogonalPerimeter;outlineConnect=0;targetShapes=umlLifeline;portConstraint=eastwest;newEdgeStyle={&quot;curved&quot;:0,&quot;rounded&quot;:0};" vertex="1" parent="p2">
+                    <mxGeometry x="52.5" y="168" width="10" height="21" as="geometry"/>
+                </mxCell>
+                <mxCell id="p3" value="Ent_ChatbotEmbedding" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;" parent="1" vertex="1">
+                    <mxGeometry x="475" y="42" width="115" height="376" as="geometry"/>
+                </mxCell>
+                <mxCell id="cap" value="Hình 3.27 — Biểu đồ tuần tự: Import PDF (UC03)" style="text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="30" y="409" width="760" height="24" as="geometry"/>
+                </mxCell>
+                <mxCell id="m0" value="Chọn file PDF" style="html=1;verticalAlign=bottom;endArrow=block;rounded=0;strokeWidth=1;" parent="1" edge="1" target="2">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="97.5" y="95" as="sourcePoint"/>
+                        <mxPoint x="242.5" y="95" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="m1" value="POST /api/chat/sessions/{id}/upload" style="html=1;verticalAlign=bottom;endArrow=block;rounded=0;strokeWidth=1;" parent="1" edge="1" target="6">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="242.5" y="127" as="sourcePoint"/>
+                        <mxPoint x="387.5" y="127" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="m2" value="extract text + chunk 512/64" style="html=1;verticalAlign=bottom;endArrow=block;rounded=0;strokeWidth=1;" parent="1" edge="1" target="7">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="387.5" y="159" as="sourcePoint"/>
+                        <mxPoint x="387.5" y="179" as="targetPoint"/>
+                        <Array as="points">
+                            <mxPoint x="421.5" y="159"/>
+                            <mxPoint x="421.5" y="179"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="m3" value="embed e5-large" style="html=1;verticalAlign=bottom;endArrow=block;rounded=0;strokeWidth=1;" parent="1" edge="1" target="9">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="387.5" y="191" as="sourcePoint"/>
+                        <mxPoint x="387.5" y="211" as="targetPoint"/>
+                        <Array as="points">
+                            <mxPoint x="421.5" y="191"/>
+                            <mxPoint x="421.5" y="211"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="m4" value="INSERT rag_documents + chunks" style="html=1;verticalAlign=bottom;endArrow=block;rounded=0;strokeWidth=1;" parent="1" edge="1" target="10">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="387.5" y="258" as="sourcePoint"/>
+                        <mxPoint x="532.5" y="258" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="m5" value="document_id, total_chunks" style="html=1;verticalAlign=bottom;endArrow=open;dashed=1;rounded=0;strokeWidth=1;" parent="1" edge="1" source="10">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="532.5" y="305" as="sourcePoint"/>
+                        <mxPoint x="387.5" y="305" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="m6" value="trả summary import" style="html=1;verticalAlign=bottom;endArrow=block;rounded=0;strokeWidth=1;" parent="1" edge="1" target="12">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="387.5" y="337" as="sourcePoint"/>
+                        <mxPoint x="242.5" y="337" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="m7" value="Hiển thị kết quả" style="html=1;verticalAlign=bottom;endArrow=block;rounded=0;strokeWidth=1;" parent="1" edge="1">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="242.5" y="361" as="sourcePoint"/>
+                        <mxPoint x="97.5" y="361" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="11" value="" style="html=1;verticalAlign=bottom;endArrow=open;dashed=1;rounded=0;strokeWidth=1;" edge="1" parent="1" target="10">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="532.5" y="305" as="sourcePoint"/>
+                        <mxPoint x="387.5" y="305" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="10" value="" style="html=1;points=[[0,0,0,0,5],[0,1,0,0,-5],[1,0,0,0,5],[1,1,0,0,-5]];perimeter=orthogonalPerimeter;outlineConnect=0;targetShapes=umlLifeline;portConstraint=eastwest;newEdgeStyle={&quot;curved&quot;:0,&quot;rounded&quot;:0};" vertex="1" parent="1">
+                    <mxGeometry x="527.5" y="250" width="10" height="80" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+</mxfile>

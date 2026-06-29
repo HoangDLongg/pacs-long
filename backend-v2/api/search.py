@@ -26,8 +26,8 @@ class SearchRequest(BaseModel):
     query: str = Field(..., min_length=1, description="Câu truy vấn")
     method: str = Field(default="hybrid", description="keyword | dense | hybrid")
     top_k: int = Field(default=10, ge=1, le=50, description="Số kết quả")
-    dense_weight: float = Field(default=0.75, ge=0.0, le=1.0, description="Trọng số dense (hybrid)")
-    sparse_weight: float = Field(default=0.25, ge=0.0, le=1.0, description="Trọng số sparse (hybrid)")
+    dense_weight: float = Field(default=0.6, ge=0.0, le=1.0, description="Trọng số dense (hybrid)")
+    sparse_weight: float = Field(default=0.4, ge=0.0, le=1.0, description="Trọng số sparse (hybrid)")
 
 
 # ====================== UC12: Keyword Search ======================

@@ -1,0 +1,52 @@
+<mxfile host="app.diagrams.net" agent="PACS-DATN-ECB" version="24.7.0">
+  <diagram name="Hình 3.38 - UC11 Chat RAG" id="uc11-ecb">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1260" pageHeight="610" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="actor" value="Bác sĩ" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;" parent="1" vertex="1">
+          <mxGeometry x="50" y="110" width="30" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="c0" value="&lt;&lt;boundary&gt;&gt;&#10;Form_Chat&#10;--------------------&#10;+ message: String&#10;+ session_id: int&#10;+ pdf_text: String&#10;--------------------&#10;+ handleSendMessage()&#10;+ handleNewSession()&#10;+ handleUploadPDF()" style="whiteSpace=wrap;overflow=fill;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;spacingRight=6;fontFamily=Helvetica;fontSize=11;rounded=0;strokeWidth=1;html=0;" parent="1" vertex="1">
+          <mxGeometry x="140" y="90" width="210" height="196" as="geometry" />
+        </mxCell>
+        <mxCell id="c1" value="&lt;&lt;control&gt;&gt;&#10;ctrl_ChatRAG&#10;--------------------&#10;+ create_session()&#10;+ list_sessions()&#10;+ send_message()&#10;+ upload_file()" style="whiteSpace=wrap;overflow=fill;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;spacingRight=6;fontFamily=Helvetica;fontSize=11;rounded=0;strokeWidth=1;html=0;" parent="1" vertex="1">
+          <mxGeometry x="550" y="92" width="210" height="142" as="geometry" />
+        </mxCell>
+        <mxCell id="c2" value="&lt;&lt;control&gt;&gt;&#10;ctrl_ChatOrchestrator&#10;--------------------&#10;+ classifier: IntentClassifier&#10;--------------------&#10;+ process_message()&#10;+ _rewrite_query()&#10;+ _route_to_handler()&#10;+ _save_turn()" style="whiteSpace=wrap;overflow=fill;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;spacingRight=6;fontFamily=Helvetica;fontSize=11;rounded=0;strokeWidth=1;html=0;" parent="1" vertex="1">
+          <mxGeometry x="550" y="256" width="210" height="178" as="geometry" />
+        </mxCell>
+        <mxCell id="c3" value="&lt;&lt;entity&gt;&gt;&#10;Ent_RagSession&#10;--------------------&#10;+ id: int&#10;+ user_id: int&#10;+ title: String" style="whiteSpace=wrap;overflow=fill;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;spacingRight=6;fontFamily=Helvetica;fontSize=11;rounded=0;strokeWidth=1;html=0;" parent="1" vertex="1">
+          <mxGeometry x="1010" y="70" width="210" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="c4" value="&lt;&lt;entity&gt;&gt;&#10;Ent_RagTurn&#10;--------------------&#10;+ session_id: int&#10;+ turn_number: int&#10;+ question: Text&#10;+ answer: Text&#10;+ intent: String&#10;+ report_ids: int[]" style="whiteSpace=wrap;overflow=fill;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;spacingRight=6;fontFamily=Helvetica;fontSize=11;rounded=0;strokeWidth=1;html=0;" parent="1" vertex="1">
+          <mxGeometry x="1010" y="216" width="210" height="178" as="geometry" />
+        </mxCell>
+        <mxCell id="c5" value="&lt;&lt;service&gt;&gt;&#10;Ent_RAGEngine&#10;--------------------&#10;+ keyword_search()&#10;+ dense_search()&#10;+ hybrid_search()" style="whiteSpace=wrap;overflow=fill;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;spacingRight=6;fontFamily=Helvetica;fontSize=11;rounded=0;strokeWidth=1;html=0;" parent="1" vertex="1">
+          <mxGeometry x="1010" y="416" width="210" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="caption" value="Hình 3.38 — Biểu đồ lớp thiết kế: Chat RAG (UC11)" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontSize=11;" parent="1" vertex="1">
+          <mxGeometry x="40" y="570" width="1180" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="e_actor" style="endArrow=none;html=1;rounded=0;strokeWidth=1;" edge="1" parent="1" source="actor" target="c0">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e0" style="endArrow=none;html=1;rounded=0;strokeWidth=1;" edge="1" parent="1" source="c0" target="c1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" style="endArrow=none;html=1;rounded=0;strokeWidth=1;" edge="1" parent="1" source="c1" target="c2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" style="endArrow=none;html=1;rounded=0;strokeWidth=1;" edge="1" parent="1" source="c2" target="c3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" style="endArrow=none;html=1;rounded=0;strokeWidth=1;" edge="1" parent="1" source="c2" target="c4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" style="endArrow=none;html=1;rounded=0;strokeWidth=1;" edge="1" parent="1" source="c2" target="c5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

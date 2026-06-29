@@ -40,8 +40,8 @@ export async function searchReports(query, method = 'hybrid', topK = 10) {
       query,
       method,
       top_k: topK,
-      dense_weight: 0.75,
-      sparse_weight: 0.25,
+      dense_weight: 0.6,
+      sparse_weight: 0.4,
     }),
   })
   if (!response.ok) throw new Error('Lỗi tìm kiếm')

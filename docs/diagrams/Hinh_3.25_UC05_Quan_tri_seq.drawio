@@ -1,0 +1,112 @@
+<mxfile host="65bd71144e">
+    <diagram name="Hình 3.25 - UC05 Quản trị hệ thống" id="uc05-seq">
+        <mxGraphModel dx="974" dy="777" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="820" pageHeight="505" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="outer" value="frame" style="shape=umlFrame;whiteSpace=wrap;html=1;width=120;height=30;boundedLbl=1;verticalAlign=top;align=left;spacingLeft=5;" parent="1" vertex="1">
+                    <mxGeometry x="15" y="28" width="790" height="450" as="geometry"/>
+                </mxCell>
+                <mxCell id="p0" value="Admin" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;" parent="1" vertex="1">
+                    <mxGeometry x="40" y="42" width="30" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1" value="Form_QuanTri" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;" parent="1" vertex="1">
+                    <mxGeometry x="185" y="42" width="115" height="440" as="geometry"/>
+                </mxCell>
+                <mxCell id="2" value="" style="html=1;points=[[0,0,0,0,5],[0,1,0,0,-5],[1,0,0,0,5],[1,1,0,0,-5]];perimeter=orthogonalPerimeter;outlineConnect=0;targetShapes=umlLifeline;portConstraint=eastwest;newEdgeStyle={&quot;curved&quot;:0,&quot;rounded&quot;:0};" vertex="1" parent="p1">
+                    <mxGeometry x="52.5" y="48" width="10" height="35" as="geometry"/>
+                </mxCell>
+                <mxCell id="5" value="" style="html=1;points=[[0,0,0,0,5],[0,1,0,0,-5],[1,0,0,0,5],[1,1,0,0,-5]];perimeter=orthogonalPerimeter;outlineConnect=0;targetShapes=umlLifeline;portConstraint=eastwest;newEdgeStyle={&quot;curved&quot;:0,&quot;rounded&quot;:0};" vertex="1" parent="p1">
+                    <mxGeometry x="52.5" y="148" width="10" height="53" as="geometry"/>
+                </mxCell>
+                <mxCell id="8" value="" style="html=1;points=[[0,0,0,0,5],[0,1,0,0,-5],[1,0,0,0,5],[1,1,0,0,-5]];perimeter=orthogonalPerimeter;outlineConnect=0;targetShapes=umlLifeline;portConstraint=eastwest;newEdgeStyle={&quot;curved&quot;:0,&quot;rounded&quot;:0};" vertex="1" parent="p1">
+                    <mxGeometry x="52.5" y="288" width="10" height="41" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2" value="ctrl_QuanTri" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;" parent="1" vertex="1">
+                    <mxGeometry x="330" y="42" width="115" height="440" as="geometry"/>
+                </mxCell>
+                <mxCell id="3" value="" style="html=1;points=[[0,0,0,0,5],[0,1,0,0,-5],[1,0,0,0,5],[1,1,0,0,-5]];perimeter=orthogonalPerimeter;outlineConnect=0;targetShapes=umlLifeline;portConstraint=eastwest;newEdgeStyle={&quot;curved&quot;:0,&quot;rounded&quot;:0};" vertex="1" parent="p2">
+                    <mxGeometry x="52.5" y="83" width="10" height="27" as="geometry"/>
+                </mxCell>
+                <mxCell id="6" value="" style="html=1;points=[[0,0,0,0,5],[0,1,0,0,-5],[1,0,0,0,5],[1,1,0,0,-5]];perimeter=orthogonalPerimeter;outlineConnect=0;targetShapes=umlLifeline;portConstraint=eastwest;newEdgeStyle={&quot;curved&quot;:0,&quot;rounded&quot;:0};" vertex="1" parent="p2">
+                    <mxGeometry x="52.5" y="202.5" width="10" height="35" as="geometry"/>
+                </mxCell>
+                <mxCell id="p3" value="Ent_User" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;" parent="1" vertex="1">
+                    <mxGeometry x="475" y="42" width="115" height="440" as="geometry"/>
+                </mxCell>
+                <mxCell id="p4" value="Ent_RagPipelineLog" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;" parent="1" vertex="1">
+                    <mxGeometry x="620" y="42" width="115" height="440" as="geometry"/>
+                </mxCell>
+                <mxCell id="7" value="" style="html=1;points=[[0,0,0,0,5],[0,1,0,0,-5],[1,0,0,0,5],[1,1,0,0,-5]];perimeter=orthogonalPerimeter;outlineConnect=0;targetShapes=umlLifeline;portConstraint=eastwest;newEdgeStyle={&quot;curved&quot;:0,&quot;rounded&quot;:0};" vertex="1" parent="p4">
+                    <mxGeometry x="52.5" y="228" width="10" height="57" as="geometry"/>
+                </mxCell>
+                <mxCell id="cap" value="Hình 3.25 — Biểu đồ tuần tự: Quản trị hệ thống (UC05)" style="text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="30" y="473" width="760" height="24" as="geometry"/>
+                </mxCell>
+                <mxCell id="m0" value="Mở tab Quản trị" style="html=1;verticalAlign=bottom;endArrow=block;rounded=0;strokeWidth=1;" parent="1" edge="1" target="2">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="97.5" y="95" as="sourcePoint"/>
+                        <mxPoint x="242.5" y="95" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="m1" value="GET /api/admin/users" style="html=1;verticalAlign=bottom;endArrow=block;rounded=0;strokeWidth=1;" parent="1" edge="1" target="3">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="242.5" y="127" as="sourcePoint"/>
+                        <mxPoint x="387.5" y="127" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="m2" value="SELECT users" style="html=1;verticalAlign=bottom;endArrow=block;rounded=0;strokeWidth=1;" parent="1" edge="1" target="4">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="387.5" y="159" as="sourcePoint"/>
+                        <mxPoint x="532.5" y="159" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="m3" value="users[]" style="html=1;verticalAlign=bottom;endArrow=open;dashed=1;rounded=0;strokeWidth=1;" parent="1" edge="1">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="532.5" y="191" as="sourcePoint"/>
+                        <mxPoint x="387.5" y="191" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="m4" value="hienThiBang users" style="html=1;verticalAlign=bottom;endArrow=block;rounded=0;strokeWidth=1;" parent="1" edge="1" target="5">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="387.5" y="223" as="sourcePoint"/>
+                        <mxPoint x="242.5" y="223" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="m5" value="GET /api/admin/rag-pipeline" style="html=1;verticalAlign=bottom;endArrow=block;rounded=0;strokeWidth=1;" parent="1" edge="1" target="6">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="242.5" y="255" as="sourcePoint"/>
+                        <mxPoint x="387.5" y="255" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="m6" value="pipeline stats + intent distribution" style="html=1;verticalAlign=bottom;endArrow=block;rounded=0;strokeWidth=1;" parent="1" edge="1" target="7">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="387.5" y="287" as="sourcePoint"/>
+                        <mxPoint x="677.5" y="287" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="m7" value="pipeline status" style="html=1;verticalAlign=bottom;endArrow=open;dashed=1;rounded=0;strokeWidth=1;" parent="1" edge="1" source="7">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="677.5" y="319" as="sourcePoint"/>
+                        <mxPoint x="387.5" y="319" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="m8" value="capNhatDashboard RAG" style="html=1;verticalAlign=bottom;endArrow=block;rounded=0;strokeWidth=1;" parent="1" edge="1" target="8">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="387.5" y="351" as="sourcePoint"/>
+                        <mxPoint x="242.5" y="351" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="m9" value="Hiển thị users + pipeline" style="html=1;verticalAlign=bottom;endArrow=block;rounded=0;strokeWidth=1;" parent="1" edge="1">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="242.5" y="383" as="sourcePoint"/>
+                        <mxPoint x="97.5" y="383" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="4" value="" style="html=1;points=[[0,0,0,0,5],[0,1,0,0,-5],[1,0,0,0,5],[1,1,0,0,-5]];perimeter=orthogonalPerimeter;outlineConnect=0;targetShapes=umlLifeline;portConstraint=eastwest;newEdgeStyle={&quot;curved&quot;:0,&quot;rounded&quot;:0};" vertex="1" parent="1">
+                    <mxGeometry x="527.5" y="140" width="10" height="69" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+</mxfile>

@@ -1,10 +1,14 @@
 /**
  * api/chat.js — Chat API functions với SSE streaming + auto token refresh
+ * 
+ * Chat endpoints use CHATBOT_URL (port 8001) for AI features
+ * Other endpoints use API_BASE (port 8000) for auth/data
  */
 
 import { refreshTokenApi } from "./auth";
 
 const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8000";
+const CHATBOT_URL = import.meta.env.VITE_CHATBOT_URL || "http://localhost:8001";
 
 /**
  * Lấy token, tự refresh nếu hết hạn
@@ -32,7 +36,7 @@ async function getValidToken() {
  */
 export async function createSession(title = null) {
   const token = await getValidToken();
-  const res = await fetch(`${API_BASE}/api/chat/sessions`, {
+  const res = await fetch(`${CHATBOT_URL}/api/chat/sessions`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -53,7 +57,7 @@ export async function createSession(title = null) {
  */
 export async function listSessions() {
   const token = await getValidToken();
-  const res = await fetch(`${API_BASE}/api/chat/sessions`, {
+  const res = await fetch(`${CHATBOT_URL}/api/chat/sessions`, {
     headers: { Authorization: `Bearer ${token}` },
   });
 
@@ -69,7 +73,7 @@ export async function listSessions() {
  */
 export async function getSession(sessionId) {
   const token = await getValidToken();
-  const res = await fetch(`${API_BASE}/api/chat/sessions/${sessionId}`, {
+  const res = await fetch(`${CHATBOT_URL}/api/chat/sessions/${sessionId}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
 
@@ -85,7 +89,7 @@ export async function getSession(sessionId) {
  */
 export async function deleteSession(sessionId) {
   const token = await getValidToken();
-  const res = await fetch(`${API_BASE}/api/chat/sessions/${sessionId}`, {
+  const res = await fetch(`${CHATBOT_URL}/api/chat/sessions/${sessionId}`, {
     method: "DELETE",
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -105,7 +109,7 @@ export async function uploadPDF(sessionId, file) {
   const formData = new FormData();
   formData.append("file", file);
 
-  const res = await fetch(`${API_BASE}/api/chat/sessions/${sessionId}/upload`, {
+  const res = await fetch(`${CHATBOT_URL}/api/chat/sessions/${sessionId}/upload`, {
     method: "POST",
     headers: { Authorization: `Bearer ${token}` },
     body: formData,
@@ -128,11 +132,12 @@ export async function sendMessage(
   pdfText = null,
   { onChunk, onMetadata, onDone, onError }
 ) {
+  let doneSignalled = false;
   try {
     const token = await getValidToken();
 
     const res = await fetch(
-      `${API_BASE}/api/chat/sessions/${sessionId}/messages`,
+      `${CHATBOT_URL}/api/chat/sessions/${sessionId}/messages`,
       {
         method: "POST",
         headers: {
@@ -177,7 +182,8 @@ export async function sendMessage(
               onMetadata(data);
             } else if (data.type === "chunk" && onChunk) {
               onChunk(data.content);
-            } else if (data.type === "done" && onDone) {
+            } else if (data.type === "done" && onDone && !doneSignalled) {
+              doneSignalled = true;
               onDone();
             }
           } catch (e) {
@@ -187,7 +193,8 @@ export async function sendMessage(
       }
     }
 
-    if (onDone) {
+    // Fallback: if server closed stream without sending 'done' event
+    if (onDone && !doneSignalled) {
       onDone();
     }
   } catch (error) {

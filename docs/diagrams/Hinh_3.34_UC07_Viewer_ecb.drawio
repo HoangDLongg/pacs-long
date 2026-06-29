@@ -1,0 +1,40 @@
+<mxfile host="app.diagrams.net" agent="PACS-DATN-ECB" version="24.7.0">
+  <diagram name="Hình 3.34 - UC07 Xem Viewer" id="uc07-ecb">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1260" pageHeight="420" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="actor" value="Người dùng" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;" parent="1" vertex="1">
+          <mxGeometry x="50" y="110" width="30" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="c0" value="&lt;&lt;boundary&gt;&gt;&#10;Form_Viewer&#10;--------------------&#10;+ study_id: int&#10;+ instances: String[]&#10;+ currentIdx: int&#10;--------------------&#10;+ initCornerstone()&#10;+ activateTool()&#10;+ applyWlPreset()" style="whiteSpace=wrap;overflow=fill;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;spacingRight=6;fontFamily=Helvetica;fontSize=11;rounded=0;strokeWidth=1;html=0;" parent="1" vertex="1">
+          <mxGeometry x="140" y="90" width="210" height="196" as="geometry" />
+        </mxCell>
+        <mxCell id="c1" value="&lt;&lt;control&gt;&gt;&#10;ctrl_Viewer&#10;--------------------&#10;+ get_study_instances()&#10;+ get_wado()" style="whiteSpace=wrap;overflow=fill;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;spacingRight=6;fontFamily=Helvetica;fontSize=11;rounded=0;strokeWidth=1;html=0;" parent="1" vertex="1">
+          <mxGeometry x="550" y="121" width="210" height="106" as="geometry" />
+        </mxCell>
+        <mxCell id="c2" value="&lt;&lt;entity&gt;&gt;&#10;Ent_Study&#10;--------------------&#10;+ id: int&#10;+ orthanc_id: String&#10;+ num_instances: int" style="whiteSpace=wrap;overflow=fill;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;spacingRight=6;fontFamily=Helvetica;fontSize=11;rounded=0;strokeWidth=1;html=0;" parent="1" vertex="1">
+          <mxGeometry x="1010" y="70" width="210" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="c3" value="&lt;&lt;service&gt;&gt;&#10;Ent_OrthancClient&#10;--------------------&#10;+ get_study_instances()&#10;+ get_instance_file()&#10;+ get_instance_parent_study()" style="whiteSpace=wrap;overflow=fill;align=left;verticalAlign=top;spacingLeft=6;spacingTop=4;spacingRight=6;fontFamily=Helvetica;fontSize=11;rounded=0;strokeWidth=1;html=0;" parent="1" vertex="1">
+          <mxGeometry x="1010" y="216" width="210" height="124" as="geometry" />
+        </mxCell>
+        <mxCell id="caption" value="Hình 3.34 — Biểu đồ lớp thiết kế: Xem Viewer (UC07)" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontSize=11;" parent="1" vertex="1">
+          <mxGeometry x="40" y="380" width="1180" height="28" as="geometry" />
+        </mxCell>
+        <mxCell id="e_actor" style="endArrow=none;html=1;rounded=0;strokeWidth=1;" edge="1" parent="1" source="actor" target="c0">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e0" style="endArrow=none;html=1;rounded=0;strokeWidth=1;" edge="1" parent="1" source="c0" target="c1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" style="endArrow=none;html=1;rounded=0;strokeWidth=1;" edge="1" parent="1" source="c1" target="c2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" style="endArrow=none;html=1;rounded=0;strokeWidth=1;" edge="1" parent="1" source="c1" target="c3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

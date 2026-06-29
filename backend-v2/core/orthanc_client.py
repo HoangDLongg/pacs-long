@@ -69,7 +69,7 @@ class OrthancClient:
 
     @classmethod
     def get_instance(cls, instance_id: str) -> dict | None:
-        """Get instance metadata (includes ParentStudy = Orthanc study ID).
+        """Get instance metadata (includes ParentSeries; ParentStudy may be absent).
 
         Returns None on failure (e.g. instance not found, Orthanc down).
         Used by WADO ownership check to map objectId → parent study.
@@ -84,3 +84,46 @@ class OrthancClient:
         except Exception as e:
             print(f"[WARN] Orthanc get_instance({instance_id}) failed: {e}")
             return None
+
+    @classmethod
+    def get_instance_parent_study(cls, instance_id: str) -> str | None:
+        """Resolve Orthanc study ID for an instance.
+
+        Newer Orthanc builds expose ParentSeries on /instances/{id}, not ParentStudy.
+        """
+        instance_meta = cls.get_instance(instance_id)
+        if not instance_meta:
+            return None
+
+        parent_study = instance_meta.get("ParentStudy")
+        if parent_study:
+            return parent_study
+
+        parent_series = instance_meta.get("ParentSeries")
+        if not parent_series:
+            return None
+
+        try:
+            response = requests.get(
+                f"{ORTHANC_URL}/series/{parent_series}",
+                timeout=10,
+            )
+            response.raise_for_status()
+            return response.json().get("ParentStudy")
+        except Exception as e:
+            print(f"[WARN] Orthanc get series parent study failed: {e}")
+            return None
+
+    @classmethod
+    def delete_study(cls, orthanc_id: str) -> bool:
+        """Xóa study từ Orthanc server"""
+        try:
+            response = requests.delete(
+                f"{ORTHANC_URL}/studies/{orthanc_id}",
+                timeout=10
+            )
+            response.raise_for_status()
+            return True
+        except Exception as e:
+            print(f"[WARN] Orthanc delete_study({orthanc_id}) failed: {e}")
+            return False

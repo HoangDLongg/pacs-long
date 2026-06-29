@@ -1,0 +1,113 @@
+<mxfile host="65bd71144e">
+    <diagram name="Hình 3.28 - UC02 Xóa Study" id="uc02-seq">
+        <mxGraphModel dx="974" dy="777" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="820" pageHeight="455" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="outer" value="frame" style="shape=umlFrame;whiteSpace=wrap;html=1;width=120;height=30;boundedLbl=1;verticalAlign=top;align=left;spacingLeft=5;" parent="1" vertex="1">
+                    <mxGeometry x="15" y="28" width="790" height="400" as="geometry"/>
+                </mxCell>
+                <mxCell id="altbox" value="alt" style="shape=umlFrame;whiteSpace=wrap;html=1;width=80;height=30;boundedLbl=1;verticalAlign=top;align=left;spacingLeft=5;" parent="1" vertex="1">
+                    <mxGeometry x="28" y="151" width="764" height="238" as="geometry"/>
+                </mxCell>
+                <mxCell id="ac0" value="[Đồng ý xóa]" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=10;" parent="1" vertex="1">
+                    <mxGeometry x="36" y="155" width="240" height="18" as="geometry"/>
+                </mxCell>
+                <mxCell id="sep1" value="" style="line;strokeWidth=1;dashed=1;html=1;" parent="1" vertex="1">
+                    <mxGeometry x="32" y="323" width="756" height="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="ac1" value="[Hủy]" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=10;" parent="1" vertex="1">
+                    <mxGeometry x="36" y="327" width="240" height="18" as="geometry"/>
+                </mxCell>
+                <mxCell id="p0" value="Admin" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;" parent="1" vertex="1">
+                    <mxGeometry x="40" y="42" width="30" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="p1" value="Form_Worklist" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;" parent="1" vertex="1">
+                    <mxGeometry x="185" y="42" width="115" height="390" as="geometry"/>
+                </mxCell>
+                <mxCell id="7" value="" style="html=1;points=[[0,0,0,0,5],[0,1,0,0,-5],[1,0,0,0,5],[1,1,0,0,-5]];perimeter=orthogonalPerimeter;outlineConnect=0;targetShapes=umlLifeline;portConstraint=eastwest;newEdgeStyle={&quot;curved&quot;:0,&quot;rounded&quot;:0};" vertex="1" parent="p1">
+                    <mxGeometry x="52.5" y="208" width="10" height="30" as="geometry"/>
+                </mxCell>
+                <mxCell id="p2" value="ctrl_XoaStudy" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;" parent="1" vertex="1">
+                    <mxGeometry x="330" y="42" width="115" height="390" as="geometry"/>
+                </mxCell>
+                <mxCell id="6" value="" style="html=1;points=[[0,0,0,0,5],[0,1,0,0,-5],[1,0,0,0,5],[1,1,0,0,-5]];perimeter=orthogonalPerimeter;outlineConnect=0;targetShapes=umlLifeline;portConstraint=eastwest;newEdgeStyle={&quot;curved&quot;:0,&quot;rounded&quot;:0};" vertex="1" parent="p2">
+                    <mxGeometry x="52.5" y="198" width="10" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="p3" value="Ent_Study" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;collapsible=0;recursiveResize=0;outlineConnect=0;" parent="1" vertex="1">
+                    <mxGeometry x="475" y="42" width="115" height="390" as="geometry"/>
+                </mxCell>
+                <mxCell id="cap" value="Hình 3.28 — Biểu đồ tuần tự: Xóa Study (UC02)" style="text;html=1;strokeColor=none;fillColor=none;align=center;fontSize=11;" parent="1" vertex="1">
+                    <mxGeometry x="30" y="423" width="760" height="24" as="geometry"/>
+                </mxCell>
+                <mxCell id="m0" value="Click Xóa ca chụp" style="html=1;verticalAlign=bottom;endArrow=block;rounded=0;strokeWidth=1;" parent="1" edge="1" target="2">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="97.5" y="95" as="sourcePoint"/>
+                        <mxPoint x="242.5" y="95" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="m1" value="DELETE /api/worklist/{study_id}" style="html=1;verticalAlign=bottom;endArrow=block;rounded=0;strokeWidth=1;" parent="1" edge="1" target="3">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="242.5" y="127" as="sourcePoint"/>
+                        <mxPoint x="387.5" y="127" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="m2" value="cascade: reports, ai_analysis, embeddings" style="html=1;verticalAlign=bottom;endArrow=block;rounded=0;strokeWidth=1;" parent="1" edge="1" target="4">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="387.5" y="169" as="sourcePoint"/>
+                        <mxPoint x="532.5" y="169" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="m3" value="OK" style="html=1;verticalAlign=bottom;endArrow=open;dashed=1;rounded=0;strokeWidth=1;" parent="1" edge="1" source="4">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="532.5" y="201" as="sourcePoint"/>
+                        <mxPoint x="387.5" y="201" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="m4" value="Ent_OrthancClient.delete_study()" style="html=1;verticalAlign=bottom;endArrow=block;rounded=0;strokeWidth=1;" parent="1" edge="1" target="6">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="387.5" y="233" as="sourcePoint"/>
+                        <mxPoint x="387.5" y="253" as="targetPoint"/>
+                        <Array as="points">
+                            <mxPoint x="421.5" y="233"/>
+                            <mxPoint x="421.5" y="253"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="m5" value="trả deleted detail" style="html=1;verticalAlign=bottom;endArrow=block;rounded=0;strokeWidth=1;" parent="1" edge="1" target="7">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="387.5" y="265" as="sourcePoint"/>
+                        <mxPoint x="242.5" y="265" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="m6" value="Refresh Worklist" style="html=1;verticalAlign=bottom;endArrow=block;rounded=0;strokeWidth=1;" parent="1" edge="1">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="242.5" y="297" as="sourcePoint"/>
+                        <mxPoint x="97.5" y="297" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="m7" value="Đóng dialog, không xóa" style="html=1;verticalAlign=bottom;endArrow=block;rounded=0;strokeWidth=1;" parent="1" edge="1">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="242.5" y="333" as="sourcePoint"/>
+                        <mxPoint x="97.5" y="333" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="2" value="" style="html=1;points=[[0,0,0,0,5],[0,1,0,0,-5],[1,0,0,0,5],[1,1,0,0,-5]];perimeter=orthogonalPerimeter;outlineConnect=0;targetShapes=umlLifeline;portConstraint=eastwest;newEdgeStyle={&quot;curved&quot;:0,&quot;rounded&quot;:0};" vertex="1" parent="1">
+                    <mxGeometry x="237.5" y="90" width="10" height="20" as="geometry"/>
+                </mxCell>
+                <mxCell id="3" value="" style="html=1;points=[[0,0,0,0,5],[0,1,0,0,-5],[1,0,0,0,5],[1,1,0,0,-5]];perimeter=orthogonalPerimeter;outlineConnect=0;targetShapes=umlLifeline;portConstraint=eastwest;newEdgeStyle={&quot;curved&quot;:0,&quot;rounded&quot;:0};" vertex="1" parent="1">
+                    <mxGeometry x="382.5" y="110" width="10" height="30" as="geometry"/>
+                </mxCell>
+                <mxCell id="5" value="" style="html=1;verticalAlign=bottom;endArrow=open;dashed=1;rounded=0;strokeWidth=1;" edge="1" parent="1" target="4">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="532.5" y="201" as="sourcePoint"/>
+                        <mxPoint x="387.5" y="201" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="4" value="" style="html=1;points=[[0,0,0,0,5],[0,1,0,0,-5],[1,0,0,0,5],[1,1,0,0,-5]];perimeter=orthogonalPerimeter;outlineConnect=0;targetShapes=umlLifeline;portConstraint=eastwest;newEdgeStyle={&quot;curved&quot;:0,&quot;rounded&quot;:0};" vertex="1" parent="1">
+                    <mxGeometry x="527.5" y="160" width="10" height="79" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+</mxfile>

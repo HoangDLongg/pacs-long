@@ -59,12 +59,35 @@ def get_report(
         """, (study_id,))
         report = cursor.fetchone()
 
+        # Get AI analysis results (always, even if no report yet)
+        ai_analysis = None
+        try:
+            cursor.execute("""
+                SELECT findings, predictions, confidence, model_version, analyzed_at
+                FROM ai_analysis 
+                WHERE study_id = %s
+                ORDER BY analyzed_at DESC LIMIT 1
+            """, (study_id,))
+            ai_result = cursor.fetchone()
+            if ai_result:
+                ai_analysis = {
+                    "findings": ai_result["findings"],
+                    "predictions": ai_result["predictions"],
+                    "confidence": ai_result["confidence"],
+                    "model_version": ai_result["model_version"],
+                    "analyzed_at": str(ai_result["analyzed_at"]) if ai_result["analyzed_at"] else None
+                }
+        except Exception:
+            pass
+
         if not report:
-            return {"report": None, "message": "Chưa có báo cáo"}
+            return {"report": None, "ai_analysis": ai_analysis, "message": "Chưa có báo cáo"}
 
         # Loại bỏ embedding khỏi response (vector 1024d — không cần gửi FE)
         row = dict(report)
         row.pop("embedding", None)
+        row["ai_analysis"] = ai_analysis
+        
         return {"report": row}
     finally:
         cursor.close()
@@ -267,6 +290,19 @@ def export_pdf(
             raise HTTPException(status_code=404, detail="Không tìm thấy báo cáo để xuất PDF")
 
         data = dict(data)
+        
+        # Get AI analysis results
+        cursor.execute("""
+            SELECT findings, predictions, confidence, model_version, analyzed_at
+            FROM ai_analysis 
+            WHERE study_id = %s
+            ORDER BY analyzed_at DESC LIMIT 1
+        """, (study_id,))
+        ai_result = cursor.fetchone()
+        if ai_result:
+            data["ai_analysis"] = dict(ai_result)
+        else:
+            data["ai_analysis"] = None
     finally:
         cursor.close()
         release_connection(conn)
@@ -343,6 +379,25 @@ def export_pdf(
             story.append(Paragraph("<b>ĐỀ NGHỊ:</b>", styles["Heading2"]))
             story.append(Paragraph(data["recommendation"], styles["Normal"]))
             story.append(Spacer(1, 0.3*cm))
+
+        # AI Analysis section
+        ai = data.get("ai_analysis")
+        if ai:
+            story.append(Spacer(1, 0.3*cm))
+            story.append(HRFlowable(width="100%", thickness=0.5, color=colors.blue))
+            story.append(Paragraph("<b>ĐÁNH GIÁ AI (Tham khảo):</b>", styles["Heading2"]))
+            
+            if ai.get("predictions"):
+                story.append(Paragraph(f"<b>Chẩn đoán:</b> {ai['predictions']}", styles["Normal"]))
+            if ai.get("confidence"):
+                conf_pct = f"{float(ai['confidence']) * 100:.1f}%" if ai['confidence'] else "N/A"
+                story.append(Paragraph(f"<b>Độ tin cậy:</b> {conf_pct}", styles["Normal"]))
+            if ai.get("findings"):
+                story.append(Paragraph(f"<b>Nhận xét:</b> {ai['findings']}", styles["Normal"]))
+            if ai.get("model_version"):
+                story.append(Paragraph(f"<i>Model: {ai['model_version']}</i>", styles["Normal"]))
+            story.append(Spacer(1, 0.2*cm))
+            story.append(Paragraph("<i>Lưu ý: Kết quả AI chỉ mang tính tham khảo, cần bác sĩ xác nhận.</i>", styles["Normal"]))
 
         # Chữ ký bác sĩ
         story.append(Spacer(1, 1*cm))
