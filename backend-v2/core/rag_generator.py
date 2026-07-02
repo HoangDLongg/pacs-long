@@ -175,23 +175,15 @@ def _template_summary(question: str, reports: List[Dict]) -> str:
     return _truncate_answer("\n".join(lines))
 
 
-def summarize(question: str, retrieved: List[Dict]) -> Dict:
+def summarize(question: str, retrieved: List[Dict], pdf_chunks: List[Dict] = None) -> Dict:
     """Tổng hợp context retrieved → answer với citation.
 
     Args:
         question: câu hỏi user
         retrieved: list of report dicts from hybrid_search
-
-    Returns:
-        {
-            "answer": str,
-            "used_report_ids": [int],
-            "citations": {"cited_report_ids": [...], "hallucinated_ids": [...]},
-            "model": str,
-            "fallback": bool,
-        }
+        pdf_chunks: list of pdf chunk dicts (nếu có)
     """
-    if not retrieved:
+    if not retrieved and not pdf_chunks:
         return {
             "answer": "Không tìm thấy báo cáo liên quan trong hệ thống.",
             "used_report_ids": [],
@@ -201,14 +193,22 @@ def summarize(question: str, retrieved: List[Dict]) -> Dict:
         }
 
     top_reports = retrieved[:MAX_REPORTS_IN_SUMMARY]
-    context = build_context(top_reports)
+    context = ""
+    if top_reports:
+        context += build_context(top_reports) + "\n\n"
+    
+    if pdf_chunks:
+        context += "=== TÀI LIỆU PDF Y KHOA ĐÃ UPLOAD ===\n"
+        for i, doc in enumerate(pdf_chunks[:5], 1):
+            context += f"[PDF #{i}] (File: {doc.get('filename')}) {doc.get('chunk_text', '')}\n"
+
     used_ids = [r["report_id"] for r in top_reports]
 
     prompt = (
         f"{SYSTEM_PROMPT}\n\n"
         f"<context>\n{context}\n</context>\n\n"
         f"Câu hỏi của bác sĩ: {question}\n\n"
-        f"Phân tích và trả lời (tiếng Việt, có citation [BC #ID]):"
+        f"Phân tích và trả lời (tiếng Việt, có citation [BC #ID] hoặc [PDF #ID]):"
     )
 
     answer = None

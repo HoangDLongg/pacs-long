@@ -47,10 +47,13 @@ class LLMResponse(BaseModel):
 # Configuration
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 GROQ_MODEL = os.getenv("GROQ_MODEL", "qwen/qwen3-32b")
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GEMINI_API_KEYS = [k.strip() for k in os.getenv("GEMINI_API_KEY", "").split(",") if k.strip()]
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:3b")
+
+def get_random_gemini_key():
+    return random.choice(GEMINI_API_KEYS) if GEMINI_API_KEYS else ""
 
 
 # Health check
@@ -72,7 +75,7 @@ async def generate(req: LLMRequest):
         else:
             if GROQ_API_KEY:
                 models_to_try.append("groq")
-            if GEMINI_API_KEY:
+            if len(GEMINI_API_KEYS) > 0:
                 models_to_try.append("gemini")
             models_to_try.append("ollama")
         
@@ -133,7 +136,7 @@ async def generate_gemini(req: LLMRequest) -> LLMResponse:
     """Generate using Gemini API"""
     from google import genai
     
-    client = genai.Client(api_key=GEMINI_API_KEY)
+    client = genai.Client(api_key=get_random_gemini_key())
     
     response = client.models.generate_content(
         model=GEMINI_MODEL,
@@ -193,7 +196,7 @@ async def generate_stream(req: LLMRequest):
                 stream_groq(req),
                 media_type="text/event-stream",
             )
-        elif GEMINI_API_KEY:
+        elif len(GEMINI_API_KEYS) > 0:
             return StreamingResponse(
                 stream_gemini(req),
                 media_type="text/event-stream",
@@ -248,9 +251,10 @@ async def stream_groq(req: LLMRequest) -> AsyncGenerator[str, None]:
 async def stream_gemini(req: LLMRequest) -> AsyncGenerator[str, None]:
     """Stream from Gemini"""
     from google import genai
+    from google.genai import types
     import json
     
-    client = genai.Client(api_key=GEMINI_API_KEY)
+    client = genai.Client(api_key=get_random_gemini_key())
     
     for chunk in client.models.generate_content_stream(
         model=GEMINI_MODEL,
@@ -303,7 +307,7 @@ async def list_models():
     
     if GROQ_API_KEY:
         models.append({"name": f"groq/{GROQ_MODEL}", "status": "available"})
-    if GEMINI_API_KEY:
+    if len(GEMINI_API_KEYS) > 0:
         models.append({"name": f"gemini/{GEMINI_MODEL}", "status": "available"})
     models.append({"name": f"ollama/{OLLAMA_MODEL}", "status": "available"})
     

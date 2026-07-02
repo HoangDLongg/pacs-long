@@ -82,9 +82,9 @@ async def handle_semantic(message: str, user_id: int, **kwargs) -> Dict[str, Any
 
         # ── 3. LLM Synthesis — tổng hợp câu trả lời y khoa ──
         llm_answer = None
-        if results:
+        if results or doc_results:
             try:
-                summarize_result = summarize(message, results)
+                summarize_result = summarize(message, results, pdf_chunks=doc_results)
                 llm_answer = summarize_result.get("answer", "")
                 logger.info("[ChatSemantic] LLM summarize OK (model=%s, fallback=%s)",
                             summarize_result.get("model"), summarize_result.get("fallback"))
@@ -101,6 +101,8 @@ async def handle_semantic(message: str, user_id: int, **kwargs) -> Dict[str, Any
             for r in results
         )
         
+        has_any_content = has_report_content or bool(doc_results)
+        
         if llm_answer and results and has_report_content:
             try:
                 grounding_result = apply_grounding_guard(llm_answer, results)
@@ -111,10 +113,10 @@ async def handle_semantic(message: str, user_id: int, **kwargs) -> Dict[str, Any
                             grounding_result["grounding"]["method"])
             except Exception as e:
                 logger.warning("[ChatSemantic] Grounding guard failed: %s", e)
-        elif llm_answer and not has_report_content:
-            # No report content - use LLM answer but add disclaimer
-            logger.info("[ChatSemantic] No report content, using LLM answer with disclaimer")
-            grounding_warning = "Chưa có báo cáo bác sĩ trong hệ thống cho bệnh nhân này."
+        elif llm_answer and not has_any_content:
+            # No report content and no PDF content - use LLM answer but add disclaimer
+            logger.info("[ChatSemantic] No content found, using LLM answer with disclaimer")
+            grounding_warning = "Chưa có báo cáo bác sĩ hoặc tài liệu nào trong hệ thống cho câu hỏi này."
 
         # ── 5. Build answer (fallback nếu LLM không chạy) ──
         answer_lines = []

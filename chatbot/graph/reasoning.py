@@ -13,8 +13,16 @@ import logging
 from typing import Dict, List, Optional, Tuple
 from collections import defaultdict, Counter
 from datetime import datetime, timedelta
+import unicodedata
 
 log = logging.getLogger(__name__)
+
+def remove_accents(input_str):
+    if not input_str:
+        return ""
+    nfkd_form = unicodedata.normalize('NFKD', input_str)
+    return u"".join([c for c in nfkd_form if not unicodedata.combining(c)])
+
 
 
 # ── 1. Disease Progression (Diễn biến bệnh theo thời gian) ──
@@ -423,7 +431,9 @@ def reasoning_to_context(G, question: str, entities) -> str:
             for node, data in G.nodes(data=True):
                 if data.get('node_type') == 'patient':
                     for name in entities.patient_names:
-                        if name.lower() in data.get('name', '').lower():
+                        graph_name = remove_accents(data.get('name', '').lower())
+                        search_name = remove_accents(name.lower())
+                        if search_name in graph_name or graph_name in search_name:
                             patient_id = data.get('db_id')
                             break
 
@@ -449,7 +459,9 @@ def reasoning_to_context(G, question: str, entities) -> str:
             for node, data in G.nodes(data=True):
                 if data.get('node_type') == 'patient':
                     for name in entities.patient_names:
-                        if name.lower() in data.get('name', '').lower():
+                        graph_name = remove_accents(data.get('name', '').lower())
+                        search_name = remove_accents(name.lower())
+                        if search_name in graph_name or graph_name in search_name:
                             risk = predict_risk(G, data.get('db_id'))
                             if risk and risk.get('risk_diseases'):
                                 context_parts.append(f"DỰ ĐOÁN NGUY CƠ CHO {risk['patient_name']} (Graph Multi-hop Reasoning):")

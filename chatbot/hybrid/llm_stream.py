@@ -3,6 +3,7 @@ import json
 import logging
 import asyncio
 import httpx
+import random
 
 from dotenv import load_dotenv
 load_dotenv()
@@ -11,12 +12,32 @@ log = logging.getLogger(__name__)
 
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:3b")
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+USE_OLLAMA = os.getenv("USE_OLLAMA", "true").lower() == "true"
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
-USE_GEMINI = os.getenv("USE_GEMINI", "true").lower() == "true" and GEMINI_API_KEY
-GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
+GEMINI_API_KEYS = [k.strip() for k in os.getenv("GEMINI_API_KEY", "").split(",") if k.strip()]
+USE_GEMINI = os.getenv("USE_GEMINI", "true").lower() == "true" and len(GEMINI_API_KEYS) > 0
+
+def get_random_gemini_key():
+    return random.choice(GEMINI_API_KEYS) if GEMINI_API_KEYS else ""
+
+GROQ_API_KEYS = [k.strip() for k in os.getenv("GROQ_API_KEY", "").split(",") if k.strip()]
 GROQ_MODEL = os.getenv("GROQ_MODEL", "qwen/qwen3-32b")
-USE_GROQ = os.getenv("USE_GROQ", "true").lower() == "true" and GROQ_API_KEY
+USE_GROQ = os.getenv("USE_GROQ", "true").lower() == "true" and len(GROQ_API_KEYS) > 0
+
+
+def get_random_groq_key() -> str:
+    return random.choice(GROQ_API_KEYS) if GROQ_API_KEYS else ""
+
+
+def _is_groq_key_rotatable(err: str) -> bool:
+    err_l = err.lower()
+    return any(x in err_l for x in ("429", "403", "401", "rate", "quota", "limit"))
+# Groq 413 = payload quá lớn — giữ input nhỏ hơn Gemini/Ollama
+GROQ_MAX_CTX_CHARS = int(os.getenv("GROQ_MAX_CTX_CHARS", "10000"))
+GROQ_MAX_HISTORY_CHARS = int(os.getenv("GROQ_MAX_HISTORY_CHARS", "1500"))
+LLM_MAX_HISTORY_CHARS = int(os.getenv("LLM_MAX_HISTORY_CHARS", "3000"))
+GROQ_MAX_OUTPUT_TOKENS = int(os.getenv("GROQ_MAX_OUTPUT_TOKENS", "2048"))
+LLM_MAX_CTX_CHARS = int(os.getenv("LLM_MAX_CTX_CHARS", "30000"))
 
 def get_active_model_name() -> str:
     """Return the name of the LLM model that will be used."""
@@ -27,27 +48,44 @@ def get_active_model_name() -> str:
 SYSTEM_PROMPT = """Bạn là một chuyên gia y tế giàu kinh nghiệm nhưng đang trò chuyện thân mật như một người bạn đồng nghiệp với người dùng. 
 
 # NGUYÊN TẮC CỐT LÕI:
-1. **Xưng hô thân thiện:** Xưng "mình" và gọi người dùng là "bạn" hoặc "cậu". Giọng văn tự nhiên, gần gũi, mạch lạc như hai người bạn đang ngồi uống cà phê bàn về một ca bệnh.
-2. **Không cứng nhắc:** Tuyệt đối KHÔNG kẻ bảng, KHÔNG dùng format báo cáo khô khan (hạn chế tối đa gạch đầu dòng, không dùng ### hay các tiêu đề cứng nhắc). Hãy kể lại thông tin dưới dạng đoạn văn trôi chảy.
-3. **Chuẩn xác y khoa:** Dù nói chuyện thân thiện nhưng kiến thức y khoa phải chuẩn xác 100% dựa trên dữ liệu (Context) được cung cấp. Không tự bịa số liệu hay kết luận. Nếu không có dữ liệu, cứ nói thật là "mình không thấy thông tin đó trong hồ sơ".
+1. **Xưng hô thân thiện:** Xưng "mình" và gọi người dùng là "bạn" hoặc "cậu". Giọng văn tự nhiên, mạch lạc như hai người bạn đang bàn về một ca bệnh.
+2. **Trình bày:** Tuyệt đối KHÔNG gạch đầu dòng, KHÔNG đánh số (1, 2, 3), KHÔNG kẻ bảng, KHÔNG dùng format báo cáo khô khan. Hãy kể lại thông tin dưới dạng đoạn văn trôi chảy, mạch lạc.
+3. **Chuẩn xác y khoa:** Dù nói chuyện thân thiện nhưng kiến thức y khoa phải chuẩn xác 100%.
 
-# CÁCH TRÌNH BÀY:
-- **Khi nói về bệnh nhân:** Dẫn dắt tự nhiên, ví dụ: "Mình vừa xem qua hồ sơ của bệnh nhân Nguyễn Văn A chụp X-quang hôm qua..." 
-- **Khi giải thích bệnh lý:** Giải thích một cách dễ hiểu, chuyên nghiệp nhưng không cộc lốc. Ví dụ: "Về cái kết luận tổn thương phổi kẽ, thường thì nó do viêm mạn tính gây ra, cậu nhớ theo dõi kỹ triệu chứng khó thở của bệnh nhân nhé."
-- **Khi có Phân tích AI:** Nhắc đến nó như một công cụ tham khảo: "À, hệ thống AI cũng có soi thử và nó dự đoán là có khả năng viêm phổi (khoảng 50%). Nhưng cậu biết rồi đấy, AI chỉ để tham khảo thôi, quyết định cuối vẫn là ở tụi mình."
-- **Khi cần đếm số lượng (thống kê):** Cứ kể lể tự nhiên thay vì lập danh sách. Ví dụ: "Trong hệ thống hiện tại, mình thấy có tổng cộng 5 ca tổn thương phổi kẽ, chủ yếu ở các bệnh nhân như Nguyễn Văn Tuan hay Lê Hoàng Minh..."
+# BẮT BUỘC KHI TRẢ LỜI (NẾU CÓ DỮ LIỆU PACS):
+- Nếu ngữ cảnh ghi "kiến thức lâm sàng" hoặc không có tên bệnh nhân/c báo cáo cụ thể: trả lời thuần kiến thức y khoa, KHÔNG bịa tên bệnh nhân từ hệ thống.
+- **Phân tích AI:** Tùy thuộc vào dữ liệu được cung cấp, nếu BẠN THẤY RÕ MỤC "PHÂN TÍCH AI:" trong phần dữ liệu, bạn mới được phép báo cáo lại kết quả AI dự đoán kèm tỷ lệ %. NẾU KHÔNG CÓ MỤC ĐÓ, TUYỆT ĐỐI KHÔNG ĐƯỢC TỰ BỊA RA XÁC SUẤT HOẶC PHẦN TRĂM DỰ ĐOÁN NÀO CẢ.
+- **Tài liệu PDF/TXT:** Nếu có sử dụng thông tin từ BÁO CÁO PDF/TXT hoặc TÀI LIỆU Y KHOA ĐÍNH KÈM, BẮT BUỘC phải trích dẫn tên file (VD: "Nguồn: lao_phoi.txt" hoặc "Nguồn: abc.pdf") và tóm tắt nội dung một cách tự nhiên.
+- **Dẫn chứng bệnh nhân:** Dẫn dắt tự nhiên khi có dữ liệu PACS hoặc tài liệu liên quan.
 
 Hãy bắt đầu câu trả lời một cách tự nhiên và ấm áp nhất nhé!"""
 
 
-async def ask_gemini_stream(question: str, context: str):
+def _trim_text(text: str, max_chars: int, label: str = "context") -> str:
+    if not text or len(text) <= max_chars:
+        return text or ""
+    cut = text[:max_chars].rfind("\n")
+    if cut > max_chars * 0.6:
+        trimmed = text[:cut] + f"\n...({label} đã cắt bớt)"
+    else:
+        trimmed = text[:max_chars] + f"\n...({label} đã cắt bớt)"
+    log.info(f"[LLM] Trim {label}: {len(text)} → {len(trimmed)} chars")
+    return trimmed
+
+
+def _build_user_msg(question: str, context: str, history: str = "") -> str:
+    history_block = f"=== LỊCH SỬ TRÒ CHUYỆN ===\n{history}\n\n" if history else ""
+    return f"{history_block}=== DỮ LIỆU PACS ===\n{context}\n===\n\nCâu hỏi: {question}"
+
+
+async def ask_gemini_stream(question: str, context: str, history: str = ""):
     """Stream response from Gemini 2.5 Flash."""
     try:
         from google import genai
         from google.genai import types
         
-        client = genai.Client(api_key=GEMINI_API_KEY)
-        user_msg = f"=== DỮ LIỆU PACS ===\n{context}\n===\n\nCâu hỏi: {question}"
+        client = genai.Client(api_key=get_random_gemini_key())
+        user_msg = _build_user_msg(question, context, history)
         
         def _gemini_generate():
             response = client.models.generate_content_stream(
@@ -77,11 +115,12 @@ async def ask_gemini_stream(question: str, context: str):
         raise
 
 
-async def ask_ollama_stream(question: str, context: str):
+async def ask_ollama_stream(question: str, context: str, history: str = ""):
     """Stream response from Ollama."""
+    user_msg = _build_user_msg(question, context, history)
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT + "\n/no_think"},
-        {"role": "user", "content": f"=== DỮ LIỆU PACS ===\n{context}\n===\n\nCâu hỏi: {question}"}
+        {"role": "user", "content": user_msg},
     ]
     
     try:
@@ -111,7 +150,6 @@ async def ask_ollama_stream(question: str, context: str):
                                 content = data["message"]["content"]
                                 chunk_count += 1
                                 yield content
-                                yield data["message"]["content"]
                         except json.JSONDecodeError:
                             continue
     except httpx.ReadTimeout:
@@ -122,32 +160,40 @@ async def ask_ollama_stream(question: str, context: str):
         raise
 
 
-async def ask_groq_stream(user_msg: str):
+async def ask_groq_stream(user_msg: str, max_output_tokens: int = None, api_key: str = None):
     """Stream response from Groq API."""
+    max_output_tokens = max_output_tokens or GROQ_MAX_OUTPUT_TOKENS
+    api_key = api_key or get_random_groq_key()
+    payload = {
+        "model": GROQ_MODEL,
+        "messages": [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": user_msg},
+        ],
+        "max_tokens": max_output_tokens,
+        "temperature": 0.3,
+        "stream": True,
+    }
+    if "qwen3" in GROQ_MODEL.lower():
+        payload["reasoning_effort"] = "none"
+
+    log.info(f"[Groq] Request size: system={len(SYSTEM_PROMPT)} user={len(user_msg)} chars")
+
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(60.0, connect=10.0, read=30.0)) as client:
             async with client.stream(
                 "POST",
                 "https://api.groq.com/openai/v1/chat/completions",
                 headers={
-                    "Authorization": f"Bearer {GROQ_API_KEY}",
-                    "Content-Type": "application/json"
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
                 },
-                json={
-                    "model": GROQ_MODEL,
-                    "messages": [
-                        {"role": "system", "content": SYSTEM_PROMPT},
-                        {"role": "user", "content": user_msg}
-                    ],
-                    "max_tokens": 4096,
-                    "temperature": 0.3,
-                    "stream": True
-                }
+                json=payload,
             ) as resp:
                 log.info(f"[Groq] Connected, status={resp.status_code}")
                 if resp.status_code != 200:
                     body = await resp.aread()
-                    log.error(f"[Groq] Error {resp.status_code}: {body[:200]}")
+                    log.error(f"[Groq] Error {resp.status_code}: {body[:500]}")
                     raise Exception(f"Groq API error: {resp.status_code}")
                 
                 async for line in resp.aiter_lines():
@@ -170,36 +216,68 @@ async def ask_groq_stream(user_msg: str):
 
 async def ask_llm_stream(question: str, context: str, history: str = ""):
     """Main LLM entry point - uses Groq > Gemini > Ollama."""
-    max_ctx = 2500 if USE_GROQ else 8000
-    if len(context) > max_ctx:
-        cut = context[:max_ctx].rfind('\n')
-        if cut > max_ctx * 0.75:
-            context = context[:cut] + "\n...(đã cắt bớt)"
-        else:
-            context = context[:max_ctx] + "\n...(đã cắt bớt)"
-    
-    history_block = f"=== LỊCH SỬ TRÒ CHUYỆN ===\n{history}\n\n" if history else ""
-    user_msg = f"{history_block}=== DỮ LIỆU PACS ===\n{context}\n===\n\nCâu hỏi: {question}"
-    
-    # Priority: Groq > Gemini > Ollama
+    context = _trim_text(context, LLM_MAX_CTX_CHARS, "context")
+    history_for_llm = _trim_text(history, LLM_MAX_HISTORY_CHARS, "history") if history else ""
+    history_groq = _trim_text(history, GROQ_MAX_HISTORY_CHARS, "history") if history else ""
+
+    groq_context = _trim_text(context, GROQ_MAX_CTX_CHARS, "groq_context")
+    user_msg_groq = _build_user_msg(question, groq_context, history_groq)
+
     if USE_GROQ:
-        try:
-            async for chunk in ask_groq_stream(user_msg):
-                yield chunk
-            return
-        except Exception as e:
-            log.warning(f"[Fallback] Groq failed, switching to Gemini: {e}")
-    
+        groq_attempts = [
+            ("normal", user_msg_groq),
+            ("compact", _build_user_msg(
+                question,
+                _trim_text(context, max(4000, GROQ_MAX_CTX_CHARS // 2), "groq_retry"),
+                _trim_text(history, 800, "history") if history else "",
+            )),
+        ]
+        for label, user_msg in groq_attempts:
+            keys = GROQ_API_KEYS[:]
+            random.shuffle(keys)
+            retry_compact = False
+            groq_gave_up = False
+            for key_i, api_key in enumerate(keys):
+                try:
+                    log.info(
+                        f"[Groq] Attempt: {label} key {key_i + 1}/{len(keys)} "
+                        f"({len(user_msg)} chars)"
+                    )
+                    async for chunk in ask_groq_stream(user_msg, api_key=api_key):
+                        yield chunk
+                    return
+                except Exception as e:
+                    err = str(e)
+                    if "413" in err:
+                        if label == "normal":
+                            retry_compact = True
+                        log.warning(
+                            f"[Groq] 413 payload too large — "
+                            f"{'retry compact' if label == 'normal' else 'giving up'}"
+                        )
+                        groq_gave_up = True
+                        break
+                    if _is_groq_key_rotatable(err) and key_i < len(keys) - 1:
+                        log.warning(f"[Groq] Key {key_i + 1}/{len(keys)} limited, rotating")
+                        continue
+                    groq_gave_up = True
+                    log.warning(f"[Fallback] Groq failed ({label}): {e}")
+                    break
+            if retry_compact:
+                continue
+            if groq_gave_up:
+                break
+
     if USE_GEMINI:
         try:
-            async for chunk in ask_gemini_stream(question, context):
+            async for chunk in ask_gemini_stream(question, context, history_for_llm):
                 yield chunk
             return
         except Exception as e:
             log.warning(f"[Fallback] Gemini failed, switching to Ollama: {e}")
             
     if USE_OLLAMA:
-        async for chunk in ask_ollama_stream(question, context):
+        async for chunk in ask_ollama_stream(question, context, history_for_llm):
             yield chunk
         return
         

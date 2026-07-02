@@ -40,6 +40,16 @@ def run_ai_analysis(study_id: int) -> Optional[Dict]:
         log.error(f"[AI] Error getting analysis: {e}")
         return None
 
+import unicodedata
+
+def remove_diacritics(text: str) -> str:
+    """Xóa dấu tiếng Việt."""
+    if not text: return ""
+    text = unicodedata.normalize('NFD', text)
+    text = re.sub(r'[\u0300-\u036f]', '', text)
+    text = text.replace('đ', 'd').replace('Đ', 'D')
+    return text
+
 def search_patients(query: str) -> List[Dict]:
     """Search patients by name/ID and return their studies."""
     try:
@@ -60,20 +70,23 @@ def search_patients(query: str) -> List[Dict]:
         
         patients = []
         full_name_query = ' '.join(name_parts)
+        full_name_unaccented = remove_diacritics(full_name_query)
+        
         cur.execute("""
             SELECT DISTINCT p.id, p.patient_id, p.full_name, p.birth_date, p.gender, p.phone
             FROM patients p
-            WHERE p.full_name ILIKE %s OR p.patient_id ILIKE %s
+            WHERE p.full_name ILIKE %s OR p.full_name ILIKE %s OR p.patient_id ILIKE %s
             LIMIT 5
-        """, (f'%{full_name_query}%', f'%{full_name_query}%'))
+        """, (f'%{full_name_query}%', f'%{full_name_unaccented}%', f'%{full_name_query}%'))
         patients = [dict(r) for r in cur.fetchall()]
         
         if not patients and len(name_parts) > 1:
             conditions = []
             params = []
             for kw in name_parts[:5]:
-                conditions.append("p.full_name ILIKE %s")
-                params.append(f'%{kw}%')
+                kw_unaccent = remove_diacritics(kw)
+                conditions.append("(p.full_name ILIKE %s OR p.full_name ILIKE %s)")
+                params.extend([f'%{kw}%', f'%{kw_unaccent}%'])
             where = " AND ".join(conditions)
             cur.execute(f"""
                 SELECT DISTINCT p.id, p.patient_id, p.full_name, p.birth_date, p.gender, p.phone
@@ -87,8 +100,9 @@ def search_patients(query: str) -> List[Dict]:
             conditions = []
             params = []
             for kw in name_parts[:5]:
-                conditions.append("(p.full_name ILIKE %s OR p.patient_id ILIKE %s)")
-                params.extend([f'%{kw}%', f'%{kw}%'])
+                kw_unaccent = remove_diacritics(kw)
+                conditions.append("(p.full_name ILIKE %s OR p.full_name ILIKE %s OR p.patient_id ILIKE %s)")
+                params.extend([f'%{kw}%', f'%{kw_unaccent}%', f'%{kw}%'])
             where = " OR ".join(conditions)
             cur.execute(f"""
                 SELECT DISTINCT p.id, p.patient_id, p.full_name, p.birth_date, p.gender, p.phone

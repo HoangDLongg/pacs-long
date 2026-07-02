@@ -32,6 +32,9 @@ paddlepaddle>=3.0.0
 # ── Graph RAG ────────────────────────────────────────────
 networkx>=3.0
 
+# ── Hybrid Search (BM25) ─────────────────────────────────
+rank-bm25>=0.2.2
+
 # ── Development (optional) ──────────────────────────────
 # pytest>=7.4.4
 # pytest-asyncio>=0.23.3

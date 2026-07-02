@@ -166,28 +166,29 @@ class HybridRetriever:
         
         # Lọc dense_score < 0.40 theo lý thuyết luận văn
         dense_filtered = [d for d in dense_results if d.get('dense_score', 0) >= 0.40]
-        
+
         for rank, doc in enumerate(dense_filtered):
             did = doc["report_id"]
             rrf_scores[did] = rrf_scores.get(did, 0) + w_dense / (k_rrf + rank + 1)
             doc_map[did] = doc
-            
+
         for rank, doc in enumerate(sparse_results):
             did = doc["report_id"]
             rrf_scores[did] = rrf_scores.get(did, 0) + w_sparse / (k_rrf + rank + 1)
             if did not in doc_map:
                 doc_map[did] = doc
-                doc_map[did]['dense_score'] = 0.0 # Nếu chỉ có bên sparse
-                
-        # Hợp nhất và chấm điểm
+                doc_map[did]['dense_score'] = 0.0
+
         final_list = []
+        dense_ok = bool(dense_filtered)
         for did, score in rrf_scores.items():
             doc = doc_map[did]
             d_score = doc.get("dense_score", 0)
             s_score = doc.get("sparse_score", 0)
-            
-            # Lọc tiếp: nếu cả hai đều quá bé
-            if d_score < 0.40 and s_score < 0.15:
+
+            if dense_ok and d_score < 0.40 and s_score < 0.15:
+                continue
+            if not dense_ok and s_score <= 0:
                 continue
                 
             doc["score"] = score

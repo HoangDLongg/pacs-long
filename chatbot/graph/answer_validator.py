@@ -45,6 +45,9 @@ def validate_answer(question: str, answer: str, context: str) -> ValidationResul
         result.score = 0.0
         result.issues.append("Câu trả lời quá ngắn hoặc rỗng")
         return result
+        
+    if "Câu hỏi kiến thức lâm sàng" in context:
+        return result
     
     # Check 1: Hallucination detection — patient names in answer but not in context
     _check_patient_names(answer, context, result)

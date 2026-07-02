@@ -5,7 +5,8 @@ from utils.database import get_db, release_db
 
 log = logging.getLogger(__name__)
 
-router = APIRouter()
+session_router = APIRouter()
+upload_router = APIRouter()
 
 async def extract_pdf(content: bytes, filename: str = "upload.pdf") -> tuple:
     try:
@@ -47,7 +48,7 @@ def store_pdf(text: str, filename: str) -> dict:
     )
 
 
-@router.post("/sessions/{sid}/upload")
+@session_router.post("/sessions/{sid}/upload")
 async def upload_file(sid: str, file: UploadFile = File(...)):
     try:
         content = await file.read()
@@ -77,7 +78,7 @@ async def upload_file(sid: str, file: UploadFile = File(...)):
         raise HTTPException(500, str(e))
 
 
-@router.post("/upload/pdf")
+@upload_router.post("/upload/pdf")
 async def upload_pdf_standalone(file: UploadFile = File(...)):
     try:
         content = await file.read()
@@ -108,7 +109,7 @@ async def upload_pdf_standalone(file: UploadFile = File(...)):
         raise HTTPException(500, str(e))
 
 
-@router.get("/upload/pdf/stats")
+@upload_router.get("/upload/pdf/stats")
 async def upload_pdf_stats():
     try:
         conn = get_db()
@@ -124,7 +125,7 @@ async def upload_pdf_stats():
         return {"error": str(e)}
 
 
-@router.get("/upload/pdf/chunks")
+@upload_router.get("/upload/pdf/chunks")
 async def upload_pdf_chunks(filename: str, source: str = "upload"):
     if not filename or not filename.strip():
         raise HTTPException(400, "filename required")

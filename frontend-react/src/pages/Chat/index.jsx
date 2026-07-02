@@ -104,7 +104,7 @@ function ChatMessage({ message, isUser, isSystem }) {
 function ChatWorklist({ studies, navigate }) {
   if (!studies?.length) return null;
 
-  const MAX_DISPLAY = 4;
+  const MAX_DISPLAY = 6;
   const displayed = studies.slice(0, MAX_DISPLAY);
   const hasMore = studies.length > MAX_DISPLAY;
 
@@ -205,6 +205,46 @@ function SessionList({ sessions, activeSession, onSelect, onDelete, onNew }) {
   );
 }
 
+
+function ChatPdfDocs({ documents }) {
+  if (!documents?.length) return null;
+
+  return (
+    <div className="chat-pdf-docs">
+      <div className="worklist-header">
+        <span className="worklist-title">Tài liệu PDF / TXT</span>
+        <span className="worklist-count">{documents.length} file</span>
+      </div>
+      <div className="pdf-docs-list">
+        {documents.map((doc, idx) => {
+          const excerpt = doc.excerpt || "";
+          const short = excerpt.length > 200 ? excerpt.substring(0, 200) + "..." : excerpt;
+          const fileType = doc.file_type || (doc.filename?.toLowerCase().endsWith(".txt") ? "TXT" : "PDF");
+          return (
+            <div key={doc.filename || idx} className="pdf-doc-card">
+              <div className="pdf-doc-card__top">
+                <span className="pdf-doc-card__filename">{doc.filename || "Tài liệu"}</span>
+                <span className="pdf-doc-card__type">{fileType}</span>
+                {doc.section && (
+                  <span className="pdf-doc-card__section">{doc.section}</span>
+                )}
+              </div>
+              {doc.patient_name && (
+                <div className="pdf-doc-card__patient">{doc.patient_name}</div>
+              )}
+              {short && (
+                <div className="pdf-doc-card__excerpt" title={excerpt}>
+                  {short}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function ChatInput({ onSend, onUploadPDF, isLoading }) {
   const [message, setMessage] = useState("");
   const fileInputRef = useRef(null);
@@ -283,6 +323,7 @@ export default function ChatPage() {
   const [activeSession, setActiveSession] = useState(null);
   const [messages, setMessages] = useState([]);
   const [studies, setStudies] = useState([]);
+  const [pdfDocuments, setPdfDocuments] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef(null);
 
@@ -334,6 +375,8 @@ export default function ChatPage() {
       } else {
         setStudies([]);
       }
+      const savedPdfs = lastTurn?.metadata?.pdf_documents;
+      setPdfDocuments(Array.isArray(savedPdfs) ? savedPdfs : []);
     } catch (err) {
       console.error("Failed to load session:", err);
     }
@@ -346,6 +389,7 @@ export default function ChatPage() {
       setActiveSession(session.id);
       setMessages([]);
       setStudies([]);
+      setPdfDocuments([]);
     } catch (err) {
       console.error("Failed to create session:", err);
     }
@@ -360,6 +404,7 @@ export default function ChatPage() {
         setActiveSession(null);
         setMessages([]);
         setStudies([]);
+        setPdfDocuments([]);
       }
     } catch (err) {
       console.error("Failed to delete session:", err);
@@ -408,12 +453,15 @@ export default function ChatPage() {
     };
     setMessages((prev) => [...prev, assistantMsg]);
     setIsLoading(true);
+    setStudies([]);
+    setPdfDocuments([]);
 
     let fullContent = "";
 
     await sendMessage(sessionId, message, null, {
       onMetadata: (data) => {
-        setStudies(data.studies?.length ? data.studies : []);
+        if (data.studies?.length) setStudies(data.studies);
+        if (data.pdf_documents?.length) setPdfDocuments(data.pdf_documents);
       },
       onChunk: (chunk) => {
         fullContent += chunk;
@@ -432,7 +480,6 @@ export default function ChatPage() {
           const updated = [...prev];
           const lastIdx = updated.length - 1;
           if (lastIdx >= 0 && !updated[lastIdx].isUser) {
-            // Clone and mark as done; use fallback if answer is empty
             const finalContent = fullContent || "Không có phản hồi từ hệ thống. Vui lòng thử lại.";
             updated[lastIdx] = { ...updated[lastIdx], content: finalContent, isLoading: false };
           }
@@ -566,6 +613,7 @@ export default function ChatPage() {
         </div>
 
         <ChatWorklist studies={studies} navigate={navigate} />
+        <ChatPdfDocs documents={pdfDocuments} />
 
         <ChatInput
           onSend={handleSendMessage}

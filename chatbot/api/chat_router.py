@@ -10,7 +10,7 @@ from typing import Optional
 from psycopg2.extras import RealDictCursor
 
 from utils.database import get_db, release_db
-from hybrid.context_cases import build_context
+from hybrid.context_cases import build_context, select_studies_for_ui
 from hybrid.llm_stream import ask_llm_stream
 
 log = logging.getLogger(__name__)
@@ -147,7 +147,7 @@ async def send_message(sid: str, body: MessageRequest):
             if history_text:
                 log.info(f"Loaded {len(history_msgs)} history messages for context")
             
-            context, patients_data, studies = build_context(body.message, history_text)
+            context, patients_data, studies, pdf_documents = build_context(body.message, history_text)
             log.info(f"Context size: {len(context)} chars")
             
             from hybrid.llm_stream import get_active_model_name
@@ -155,7 +155,8 @@ async def send_message(sid: str, body: MessageRequest):
             
             metadata = {
                 'type': 'metadata',
-                'studies': studies[:4],
+                'studies': [],
+                'pdf_documents': pdf_documents,
                 'patients': [{
                     'patient_id': p['patient_id'],
                     'full_name': p['full_name'],
@@ -167,15 +168,55 @@ async def send_message(sid: str, body: MessageRequest):
             yield f"data: {json.dumps(metadata, default=str)}\n\n"
             
             raw_response = ""
+            buffer = ""
+            in_think = False
             async for chunk in ask_llm_stream(body.message, context, history_text):
                 raw_response += chunk
+                buffer += chunk
+                
+                while buffer:
+                    if not in_think:
+                        idx = buffer.find("<think>")
+                        if idx != -1:
+                            if idx > 0:
+                                yield f"data: {json.dumps({'type': 'chunk', 'content': buffer[:idx]})}\n\n"
+                            buffer = buffer[idx + 7:]
+                            in_think = True
+                        else:
+                            partial_match = False
+                            for i in range(1, len("<think>")):
+                                if buffer.endswith("<think>"[:i]):
+                                    safe_len = len(buffer) - i
+                                    if safe_len > 0:
+                                        yield f"data: {json.dumps({'type': 'chunk', 'content': buffer[:safe_len]})}\n\n"
+                                    buffer = buffer[safe_len:]
+                                    partial_match = True
+                                    break
+                            
+                            if not partial_match:
+                                yield f"data: {json.dumps({'type': 'chunk', 'content': buffer})}\n\n"
+                                buffer = ""
+                            else:
+                                break
+                    else:
+                        idx = buffer.find("</think>")
+                        if idx != -1:
+                            buffer = buffer[idx + 8:]
+                            in_think = False
+                            if buffer.startswith('\n'):
+                                buffer = buffer[1:]
+                        else:
+                            if len(buffer) >= 8:
+                                buffer = buffer[-7:]
+                            break
             
-            # Strip all <think>...</think> blocks
+            # For the DB storage, fallback to regex just in case
             full = re.sub(r'<think>.*?</think>', '', raw_response, flags=re.DOTALL).strip()
             
-            chunk_size = 20
-            for i in range(0, len(full), chunk_size):
-                yield f"data: {json.dumps({'type': 'chunk', 'content': full[i:i+chunk_size]})}\n\n"
+            display_studies = select_studies_for_ui(
+                studies, body.message, history_text, full,
+            )
+            yield f"data: {json.dumps({'type': 'studies_update', 'studies': display_studies, 'pdf_documents': pdf_documents}, default=str)}\n\n"
             
             from graph.answer_validator import validate_answer, format_validation_message
             validation = validate_answer(body.message, full, context)
@@ -187,7 +228,8 @@ async def send_message(sid: str, body: MessageRequest):
                 cur = conn.cursor()
                 cur.execute("INSERT INTO chatbot_messages (conversation_id, role, content, metadata) VALUES (%s, 'assistant', %s, %s)",
                             (sid, full, json.dumps({
-                                'studies': studies, 
+                                'studies': display_studies,
+                                'pdf_documents': pdf_documents,
                                 'patients': patients_data,
                                 'validation_score': validation.score,
                             }, default=str)))

@@ -35,9 +35,13 @@ sys.path.insert(0, os.path.dirname(__file__))
 # Config
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:3b")
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
-USE_GEMINI = os.getenv("USE_GEMINI", "true").lower() == "true" and GEMINI_API_KEY
+GEMINI_API_KEYS = [k.strip() for k in os.getenv("GEMINI_API_KEY", "").split(",") if k.strip()]
+USE_GEMINI = os.getenv("USE_GEMINI", "true").lower() == "true" and len(GEMINI_API_KEYS) > 0
+
+import random
+def get_random_gemini_key():
+    return random.choice(GEMINI_API_KEYS) if GEMINI_API_KEYS else ""
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 GROQ_MODEL = os.getenv("GROQ_MODEL", "qwen/qwen3-32b")
 USE_GROQ = os.getenv("USE_GROQ", "true").lower() == "true" and GROQ_API_KEY
@@ -1243,7 +1247,7 @@ async def ask_gemini_stream(question: str, context: str):
         from google import genai
         from google.genai import types
         
-        client = genai.Client(api_key=GEMINI_API_KEY)
+        client = genai.Client(api_key=get_random_gemini_key())
         
         user_msg = f"=== DỮ LIỆU PACS ===\n{context}\n===\n\nCâu hỏi: {question}"
         

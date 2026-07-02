@@ -24,9 +24,9 @@ from database.connection import (
     get_connection,
     release_connection,
 )
-from api import auth, worklist, dicom, report, dicom_editor, admin, search, ask, stats, export, chat
+from api import auth, worklist, dicom, report, dicom_editor, admin, search, stats, export
 from api import ai_analysis
-from services.chatbot import router as chatbot_router
+
 from config import ORTHANC_URL
 from core.auth_utils import AuthUtils
 from models.user import User
@@ -147,11 +147,9 @@ app.include_router(report.router)        # prefix=/api/report
 app.include_router(dicom_editor.router)  # prefix=/api/editor
 app.include_router(admin.router)         # prefix=/api/admin
 app.include_router(search.router)        # prefix=/api/search (UC12-14)
-app.include_router(ask.router)           # prefix=/api/ask (UC15)
 app.include_router(stats.router)         # prefix=/api/stats (Task 1.C)
 app.include_router(export.router)        # prefix=/api/export (Task 2.12)
-app.include_router(chat.router)          # prefix=/api/chat (Chat RAG)
-app.include_router(chatbot_router)       # prefix=/api/chatbot (New Chatbot)
+
 app.include_router(ai_analysis.router)   # prefix=/api/ai (AI DICOM Analysis)
 
 

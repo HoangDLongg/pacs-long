@@ -555,14 +555,14 @@ function PdfImportTab() {
   const onDrop = useCallback((e) => {
     e.preventDefault()
     const droppedFiles = Array.from(e.dataTransfer.files).filter(
-      f => f.type === 'application/pdf'
+      f => f.type === 'application/pdf' || f.type === 'text/plain' || f.name.toLowerCase().endsWith('.txt')
     )
     setFiles(prev => [...prev, ...droppedFiles])
   }, [])
 
   const onFileSelect = (e) => {
     const selectedFiles = Array.from(e.target.files).filter(
-      f => f.type === 'application/pdf'
+      f => f.type === 'application/pdf' || f.type === 'text/plain' || f.name.toLowerCase().endsWith('.txt')
     )
     setFiles(prev => [...prev, ...selectedFiles])
   }
@@ -699,14 +699,14 @@ function PdfImportTab() {
           type="file"
           id="pdf-input"
           multiple
-          accept=".pdf"
+          accept=".pdf,.txt"
           onChange={onFileSelect}
           style={{ display: 'none' }}
         />
         <label htmlFor="pdf-input" className="dropzone-label">
           <div className="dropzone-icon">📄</div>
-          <p>Kéo thả PDF vào đây hoặc click để chọn</p>
-          <p className="hint">Hỗ trợ nhiều file PDF cùng lúc</p>
+          <p>Kéo thả PDF / TXT vào đây hoặc click để chọn</p>
+          <p className="hint">Hỗ trợ nhiều file PDF/TXT cùng lúc</p>
         </label>
       </div>
 

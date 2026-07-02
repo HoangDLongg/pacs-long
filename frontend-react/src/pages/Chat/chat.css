@@ -715,3 +715,75 @@
     padding: 10px 16px 14px;
   }
 }
+
+/* PDF/TXT documents panel */
+.chat-pdf-docs {
+  margin: 0 24px 12px;
+  padding: 12px 14px;
+  background: var(--bg-secondary, #f8fafc);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 10px;
+}
+
+.pdf-docs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.pdf-doc-card {
+  padding: 10px 12px;
+  background: var(--bg-primary, #fff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 8px;
+}
+
+.pdf-doc-card__top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.pdf-doc-card__filename {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+  word-break: break-all;
+}
+
+.pdf-doc-card__type {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #fef3c7;
+  color: #b45309;
+  text-transform: uppercase;
+  flex-shrink: 0;
+}
+
+.pdf-doc-card__section {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #dbeafe;
+  color: #1d4ed8;
+  text-transform: uppercase;
+  flex-shrink: 0;
+}
+
+.pdf-doc-card__patient {
+  font-size: 11px;
+  color: var(--text-secondary, #64748b);
+  margin-bottom: 4px;
+}
+
+.pdf-doc-card__excerpt {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--text-secondary, #475569);
+}

@@ -471,13 +471,26 @@ def global_query(G, question: str, db_stats_fn=None) -> Dict:
 
 # ── Helpers ───────────────────────────────────────────────
 
+import unicodedata
+import re
+
+def _remove_diacritics(text: str) -> str:
+    if not text: return ""
+    text = unicodedata.normalize('NFD', text)
+    text = re.sub(r'[\u0300-\u036f]', '', text)
+    text = text.replace('đ', 'd').replace('Đ', 'D')
+    return text
+
 def _find_patient_by_name(G, name: str) -> List[tuple]:
     """Find patient nodes by partial name match. Returns [(node_key, node_data), ...]."""
     results = []
     name_lower = name.lower()
+    name_unaccented = _remove_diacritics(name_lower)
     for node, data in G.nodes(data=True):
         if data.get('node_type') == 'patient':
-            if name_lower in data.get('name', '').lower():
+            node_name = data.get('name', '').lower()
+            node_unaccented = _remove_diacritics(node_name)
+            if name_lower in node_name or name_unaccented in node_unaccented:
                 results.append((node, data))
     return results
 

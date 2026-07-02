@@ -12,6 +12,7 @@ import re
 import os
 import json
 import logging
+import random
 from typing import Dict, List, Optional
 from dataclasses import dataclass, field
 
@@ -23,9 +24,12 @@ except ImportError:
 
 log = logging.getLogger(__name__)
 
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GEMINI_API_KEYS = [k.strip() for k in os.getenv("GEMINI_API_KEY", "").split(",") if k.strip()]
 GEMINI_NLP_MODEL = os.getenv("GEMINI_NLP_MODEL", "gemini-2.5-flash")
-USE_LLM_NLP = os.getenv("USE_LLM_NLP", "true").lower() == "true" and GEMINI_API_KEY and genai
+USE_LLM_NLP = os.getenv("USE_LLM_NLP", "true").lower() == "true" and len(GEMINI_API_KEYS) > 0 and genai
+
+def get_random_gemini_key():
+    return random.choice(GEMINI_API_KEYS) if GEMINI_API_KEYS else ""
 
 
 @dataclass
@@ -51,7 +55,7 @@ INTENT_RULES = [
     # (pattern, intent) — thứ tự quan trọng, match trước ưu tiên
 
     # statistics: thống kê, đếm, tỷ lệ, phần trăm, biểu đồ
-    (r'(?:thống\s*kê|bao\s*nh[iư][eê]?u|số\s*lượng|tổng\s*số|đếm|count|có\s*bao\s*nhieu|tỷ\s*lệ|phần\s*trăm|biểu\s*đồ|chart|stat|ratio|percent)', 'statistics'),
+    (r'(?:thống\s*kê|thong\s*ke|bao\s*nh[iư][eê]?u|so\s*luong|số\s*lượng|tổng\s*số|tong\s*so|đếm|dem|count|có\s*bao\s*nhieu|co\s*bao\s*nhiu|may\s*ca|mấy\s*ca|tỷ\s*lệ|ty\s*le|phần\s*trăm|phan\s*tram|biểu\s*đồ|bieu\s*do|chart|stat|ratio|percent)', 'statistics'),
 
     # unread: chưa đọc, chưa xem, pending, chờ xử lý
     (r'(?:chưa\s*(?:đọc|xem|có\s*(?:báo\s*cáo|kết\s*luận|kết\s*quả)|được\s*đọc|xử\s*lý|duyệt)|pending|unread|chờ\s*(?:xử\s*lý|duyệt|đọc)|new\s*report)', 'unread'),
@@ -71,6 +75,13 @@ INTENT_RULES = [
     # explain: giải thích, ý nghĩa, đọc kết quả
     (r'(?:giải\s*thích|cho\s*tôi\s*biết|có\s*nghĩa\s*là|kết\s*luận.*có\s*ý\s*nghĩa|đọc\s*kết\s*quả|có\s*ý\s*nghĩa\s*gì|nghĩa\s*là\s*gì|what\s*does.*mean|điều\s*này\s*có\s*nghĩa|khám\s*thấy\s*là\s*gì|là\s*gì|có\s*nghiêm\s*trọng|có\s*nguy\s*hiểm|có\s*đáng\s*lo)', 'explain'),
 
+    # clinical: hỏi kiến thức lâm sàng chung (không tra PACS)
+    (r'(?:bác\s*sĩ|bac\s*si).{0,80}(?:chỉ\s*định|chi\s*dinh|khuyên|khuyen|nên\s*làm|nen\s*lam|thường\s*làm|thuong\s*lam)|'
+     r'(?:chỉ\s*định|chi\s*dinh).{0,50}(?:xét\s*nghiệm|xet\s*nghiem)|'
+     r'(?:xét\s*nghiệm|xet\s*nghiem).{0,40}(?:gì|gi|nào|nao)|'
+     r'(?:triệu\s*chứng|trieu\s*chung).{0,80}(?:chẩn\s*đoán|chan\s*doan)|'
+     r'(?:cần\s*làm|cần\s*lam|nên\s*làm|nen\s*lam).{0,40}(?:gì|gi)', 'clinical'),
+
     # search: bất thường, abnormal, tìm kiếm, có ca nào, bị gì
     (r'(?:bất\s*thường|abnormal|dị\s*tật|không\s*bình\s*thường|tìm\s*(?:kiếm|ca)|có\s*ca\s*nào|liệt\s*kê|danh\s*sách|cho\s*tôi\s*xem|hiển\s*thị|search|find|query|list|show\s*me|tất\s*cả|all\s*(?:patient|study|report)|bệnh\s*nhân\s*nào|ca\s*nào|bị\s*gì|mắc\s*gì|bệnh\s*gì)', 'search'),
 ]
@@ -89,8 +100,10 @@ DISEASE_DICT = [
     ('viêm phổi', 'Viêm phổi'),
     ('thâm nhiễm phổi', 'Viêm phổi'),
     ('pneumonia', 'Viêm phổi'),
+    ('bệnh lao', 'Lao phổi'),
     ('lao phổi', 'Lao phổi'),
     ('tuberculosis', 'Lao phổi'),
+    ('lao', 'Lao phổi'),
     ('gãy xương', 'Gãy xương'),
     ('fracture', 'Gãy xương'),
     ('thoái hóa', 'Thoái hóa'),
@@ -134,6 +147,8 @@ BODY_PART_DICT = [
     ('ngực', 'CHEST'),
     ('chest', 'CHEST'),
     ('phổi', 'CHEST'),
+    ('phoi', 'CHEST'),
+    ('nguc', 'CHEST'),
     ('não', 'HEAD'),
     ('đầu', 'HEAD'),
     ('brain', 'HEAD'),
@@ -199,6 +214,122 @@ STOP_WORDS = {
 
 # ── Main Processing Function ────────────────────────────
 
+FOLLOW_UP_PATTERN = re.compile(
+    r'(?:liên\s*quan|lien\s*quan|như\s*(?:vậy|thế)|nhu\s*(?:vay|the)|'
+    r'thế\s*(?:thì|còn)|the\s*(?:thi|con)|còn\s*(?:gì|thì|nữa)|con\s*(?:gi|thi|nua)|'
+    r'những\s*(?:ca|bệnh\s*nhân|người)\s*(?:đó|ấy|này)|'
+    r'nhung\s*(?:ca|benh\s*nhan|nguoi)\s*(?:do|ay|nay)|'
+    r'trong\s*(?:số|danh\s*sách)\s*đó|vậy\s*thì|vay\s*thi|còn\s*không|con\s*khong|tiếp\s*theo)',
+    re.IGNORECASE,
+)
+
+
+def _extract_entities_from_text(text: str) -> tuple:
+    """Trích entity từ text (có hoặc không dấu)."""
+    from graph.queries import _remove_diacritics
+    lower = text.lower()
+    folded = _remove_diacritics(lower)
+
+    diseases = list(_extract_from_dict(lower, DISEASE_DICT))
+    for pattern, normalized in sorted(DISEASE_DICT, key=lambda x: len(x[0]), reverse=True):
+        if _remove_diacritics(pattern) in folded and normalized not in diseases:
+            diseases.append(normalized)
+
+    body_parts = list(_extract_from_dict(lower, BODY_PART_DICT))
+    for pattern, normalized in sorted(BODY_PART_DICT, key=lambda x: len(x[0]), reverse=True):
+        if _remove_diacritics(pattern) in folded and normalized not in body_parts:
+            body_parts.append(normalized)
+
+    patients = _extract_patient_names(text)
+    return diseases, body_parts, patients
+
+
+_PATIENT_NAME_REJECT = {
+    'ngày', 'ngay', 'tháng', 'thang', 'năm', 'nhé', 'nhe', 'ạ', 'a',
+    'giúp', 'giup', 'thấy', 'thay', 'nghĩ', 'nghi', 'đến', 'den', 'từng', 'tung',
+    'trường', 'truong', 'hợp', 'hop', 'kỹ', 'ky', 'hơn', 'hon', 'nhiều', 'nhieu',
+    'tổn', 'ton', 'thương', 'thuong',     'theo', 'dõi', 'doi', 'trong', 'các', 'cac',
+    'ca', 'bệnh', 'benh', 'nhân', 'nhan', 'mình', 'minh', 'bạn', 'ban', 'cậu', 'cau',
+    'hệ', 'he', 'thống', 'thong', 'thì', 'thi', 'là', 'la', 'có', 'co', 'và', 'va',
+    'hay', 'hoặc', 'hoac', 'với', 'voi', 'này', 'nay', 'ấy', 'ay',
+    'lien', 'liên', 'quan', 'liên quan',
+    'chieu', 'chiều', 'tren', 'trên', 'sang', 'sáng', 'toi', 'tối', 'trua', 'trưa',
+    'dem', 'đêm', 'tuan', 'tuần', 'ngay', 'ngày', 'nhe', 'nhẹ', 'keo', 'kéo', 'dai', 'dài',
+    'khan', 'ho', 'sot', 'sốt', 've', 'về',
+}
+
+_FALSE_NAME_PHRASES = {
+    'chieu tren', 'chiều trên', 've chieu', 'về chiều', 've day', 'về đây',
+    've do', 'về đó', 'trong ngay', 'trong ngày',
+}
+
+
+def _clean_patient_name(name: str) -> str:
+    words = name.split()
+    while words and words[-1].lower() in _PATIENT_NAME_REJECT:
+        words.pop()
+    while words and words[0].lower() in _PATIENT_NAME_REJECT:
+        words.pop(0)
+    return ' '.join(words)
+
+
+_VN_NAME_PARTICLES = {
+    'thi', 'van', 'duc', 'minh', 'ngoc', 'quoc', 'thanh', 'huynh', 'nguyen',
+    'tran', 'le', 'pham', 'hoang', 'bui', 'dang', 'vo', 'ly', 'do', 'ngo',
+}
+
+
+def _is_plausible_patient_name(name: str) -> bool:
+    from graph.queries import _remove_diacritics
+    name = _clean_patient_name(name)
+    if _remove_diacritics(name.lower()) in _FALSE_NAME_PHRASES:
+        return False
+    words = name.split()
+    if not (2 <= len(words) <= 4):
+        return False
+    if any(
+        w.lower() in _PATIENT_NAME_REJECT and w.lower() not in _VN_NAME_PARTICLES
+        for w in words
+    ):
+        return False
+    if not all(re.match(r'^[A-Za-zÀ-ỹ]+$', w) for w in words):
+        return False
+    return True
+
+
+def _user_only_history(history: str) -> str:
+    parts = []
+    for line in history.split('\n'):
+        line = line.strip()
+        if line.upper().startswith('USER:'):
+            parts.append(line[5:].strip())
+    return ' '.join(parts) if parts else history
+
+
+def _inherit_entities_from_history(pq: ProcessedQuery, history: str) -> None:
+    """Câu follow-up thiếu entity → kế thừa bệnh/bộ phận từ USER history (không kế thừa tên BN)."""
+    if not history or pq.patient_names:
+        return
+
+    is_follow_up = bool(FOLLOW_UP_PATTERN.search(pq.normalized))
+    is_short = len(pq.normalized.split()) <= 8 and not pq.diseases
+    if not is_follow_up and not is_short:
+        return
+
+    user_text = _user_only_history(history)
+    hist_diseases, hist_body, _ = _extract_entities_from_text(user_text)
+
+    for d in hist_diseases:
+        if d not in pq.diseases:
+            pq.diseases.append(d)
+    for b in hist_body:
+        if b not in pq.body_parts:
+            pq.body_parts.append(b)
+
+    if pq.diseases or pq.body_parts:
+        log.info(f"[NLP] Inherited from history: D={pq.diseases}, B={pq.body_parts}")
+
+
 def process_query(query: str, history: str = "") -> ProcessedQuery:
     """
     Pipeline xử lý NLP chính:
@@ -207,13 +338,16 @@ def process_query(query: str, history: str = "") -> ProcessedQuery:
     """
     if USE_LLM_NLP:
         pq = _process_query_llm(query, history)
-        if pq: return pq
-        
+        if pq:
+            if history and not (pq.diseases or pq.patient_names):
+                _inherit_entities_from_history(pq, history)
+            return pq
+
     log.info("NLP: Using Regex fallback")
-    return _process_query_regex(query)
+    return _process_query_regex(query, history)
 
 
-def _process_query_regex(query: str) -> ProcessedQuery:
+def _process_query_regex(query: str, history: str = "") -> ProcessedQuery:
     """
     Xử lý bằng Regex truyền thống.
     """
@@ -246,6 +380,11 @@ def _process_query_regex(query: str) -> ProcessedQuery:
     
     # 9. Extract raw keywords (for BM25 fallback)
     pq.raw_keywords = _extract_keywords(text)
+
+    # 10. Follow-up: kế thừa entity từ history
+    _inherit_entities_from_history(pq, history)
+
+    pq.patient_names = [n for n in pq.patient_names if _is_plausible_patient_name(n)]
     
     return pq
 
@@ -290,76 +429,80 @@ Quy tắc:
 - patient_names: trích xuất tên người Việt (họ + tên)
 - month/year: trích xuất nếu có nhắc đến thời gian"""
 
-    try:
-        client = genai.Client(api_key=GEMINI_API_KEY)
-        response = client.models.generate_content(
-            model=GEMINI_NLP_MODEL,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                max_output_tokens=512,
-                temperature=0.0,
-                response_mime_type="application/json",
+    last_error = None
+    for attempt in range(min(3, len(GEMINI_API_KEYS) if GEMINI_API_KEYS else 3)):
+        try:
+            client = genai.Client(api_key=get_random_gemini_key())
+            response = client.models.generate_content(
+                model=GEMINI_NLP_MODEL,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    temperature=0.0,
+                )
             )
-        )
-        raw = response.text.strip()
-        # Xử lý nếu LLM trả về trong markdown block
-        if '```' in raw:
-            match = re.search(r'```(?:json)?\s*([\s\S]*?)\s*```', raw)
-            if match:
-                raw = match.group(1)
-            else:
-                raw = re.sub(r'```(?:json)?\s*', '', raw).strip()
-        
-        # Lọc bỏ text thừa trước/sau JSON object
-        json_match = re.search(r'\{[\s\S]*\}', raw)
-        if json_match:
-            raw = json_match.group(0)
-        
-        # Fix trailing comma trước } hoặc ]
-        raw = re.sub(r',\s*([}\]])', r'\1', raw)
-        
-        data = json.loads(raw)
+            raw = response.text.strip()
+            # Xử lý nếu LLM trả về trong markdown block
+            if '```' in raw:
+                match = re.search(r'```(?:json)?\s*([\s\S]*?)\s*```', raw)
+                if match:
+                    raw = match.group(1)
+                else:
+                    raw = re.sub(r'```(?:json)?\s*', '', raw).strip()
+            
+            # Lọc bỏ text thừa trước/sau JSON object
+            json_match = re.search(r'\{[\s\S]*\}', raw)
+            if json_match:
+                raw = json_match.group(0)
+            
+            # Fix trailing comma trước } hoặc ]
+            raw = re.sub(r',\s*([}\]])', r'\1', raw)
+            
+            data = json.loads(raw)
 
-        pq = ProcessedQuery(original=query, normalized=query.lower().strip())
-        pq.intent = data.get('intent', 'search')
-        pq.patient_names = data.get('patient_names', [])
-        pq.diseases = data.get('diseases', [])
-        pq.body_parts = data.get('body_parts', [])
-        pq.modalities = data.get('modalities', [])
-        pq.month = data.get('month')
-        pq.year = data.get('year')
-        pq.limit = data.get('limit')
-        pq.is_abnormal = data.get('is_abnormal', False)
-        pq.raw_keywords = _extract_keywords(pq.normalized)
+            pq = ProcessedQuery(original=query, normalized=query.lower().strip())
+            pq.intent = data.get('intent', 'search')
+            pq.patient_names = data.get('patient_names', [])
+            pq.diseases = data.get('diseases', [])
+            pq.body_parts = data.get('body_parts', [])
+            pq.modalities = data.get('modalities', [])
+            pq.month = data.get('month')
+            pq.year = data.get('year')
+            pq.limit = data.get('limit')
+            pq.is_abnormal = data.get('is_abnormal', False)
+            pq.raw_keywords = _extract_keywords(pq.normalized)
 
-        log.info(f"NLP: Gemini ({GEMINI_NLP_MODEL}) | Intent: {pq.intent}")
-        return pq
+            log.info(f"NLP: Gemini ({GEMINI_NLP_MODEL}) | Intent: {pq.intent} | Attempt: {attempt+1}")
+            for p in _extract_patient_names(query):
+                if p not in pq.patient_names:
+                    pq.patient_names.append(p)
+            if history and not (pq.diseases or pq.patient_names):
+                _inherit_entities_from_history(pq, history)
+            pq.patient_names = [n for n in pq.patient_names if _is_plausible_patient_name(n)]
+            return pq
 
-    except Exception as e:
-        log.warning(f"NLP: Gemini failed ({e}), falling back to Regex")
-        return None
+        except Exception as e:
+            last_error = e
+            log.warning(f"NLP: Gemini attempt {attempt+1} failed ({e})")
+            continue
+            
+    log.warning(f"NLP: Gemini failed after retries ({last_error}), falling back to Regex")
+    return None
 
 
-def process_query(query: str) -> ProcessedQuery:
-    """
-    Xử lý query tiếng Việt: thử LLM trước, fallback về Regex.
-    """
-    # Thử LLM trước
-    result = _process_query_llm(query)
-    if result is not None:
-        return result
 
-    # Fallback về Regex
-    log.info("NLP: Using Regex fallback")
-    return _process_query_regex(query)
 
 
 # ── Internal Functions ───────────────────────────────────
 
 def _extract_intent(text: str) -> str:
-    """Determine query intent."""
+    """Determine query intent (hỗ trợ cả không dấu)."""
+    from graph.queries import _remove_diacritics
+    folded = _remove_diacritics(text)
     for pattern, intent in INTENT_RULES:
         if re.search(pattern, text):
+            return intent
+        fp = _remove_diacritics(pattern)
+        if fp != pattern and re.search(fp, folded):
             return intent
     return 'search'
 
@@ -396,62 +539,92 @@ def _extract_modality(text: str) -> List[str]:
 
 
 def _extract_patient_names(text: str) -> List[str]:
-    """Extract Vietnamese patient names."""
+    """Extract Vietnamese patient names (hỗ trợ 1 hoặc nhiều BN trong câu)."""
     names = []
-    
-    # Pattern 1: "bệnh nhân <name>" or "BN <name>"
+    name_cap = r'[A-Za-zÀ-ỹ]+(?:\s+[A-Za-zÀ-ỹ]+){1,4}'
+    name_title = r'[A-ZÀ-Ỹ][a-zà-ỹ]+(?:\s+[A-ZÀ-Ỹ][a-zà-ỹ]+){1,3}'
+
+    def _add(name: str) -> None:
+        cleaned = _clean_patient_name(name.strip())
+        if _is_plausible_patient_name(cleaned) and cleaned not in names:
+            names.append(cleaned)
+
+    # "X bi benh gi" — Title Case hoặc không dấu / chữ thường
+    for m in re.finditer(
+        rf'^(.+?)\s+(?:bị|bi|mắc|mac)\s+(?:bệnh|benh)?\s*(?:gì|gi)\s*\??$',
+        text.strip(), re.IGNORECASE,
+    ):
+        _add(m.group(1))
+
+    # "Ha Bich Uyen Nha bi benh gi" — Title Case (backup)
+    for m in re.finditer(
+        rf'^({name_title})\s+(?:bị|bi|mắc|mac)\s+(?:bệnh|benh)?\s*(?:gì|gi)\??',
+        text.strip(), re.IGNORECASE,
+    ):
+        _add(m.group(1))
+
+    # So sánh 2 BN: "so sanh Nguyen Van Tuan va Trinh Van Khoa"
+    for m in re.finditer(
+        rf'(?:so\s*sánh|so\s*sanh)\s+({name_title})\s+(?:và|va|and)\s+({name_title})',
+        text, re.IGNORECASE,
+    ):
+        _add(m.group(1))
+        _add(m.group(2))
+
+    # Hai tên nối bằng và/va: "Nguyen Van Tuan va Ly Thi Phuong"
+    for m in re.finditer(
+        rf'({name_title})\s+(?:và|va)\s+({name_title})',
+        text,
+    ):
+        _add(m.group(1))
+        _add(m.group(2))
+
     patterns = [
         r'bệnh\s*nhân\s+([A-Za-zÀ-ỹ][\w\s]{2,40})',
-        r'\bBN\s+([A-Za-zÀ-ỹ][\w\s]{2,40})',
-        r'(?:tìm|kiếm|xem)\s+(?:bệnh\s*nhân\s+)?([A-ZÀ-Ỹ][a-zà-ỹ]+(?:\s+[A-ZÀ-Ỹ][a-zà-ỹ]*){1,5})',
-        r'(?:của|cho)\s+([A-ZÀ-Ỹ][a-zà-ỹ]+(?:\s+[A-ZÀ-Ỹ][a-zà-ỹ]*){1,5})',
+        r'\bbn\s+([A-Za-zÀ-ỹ][\w\s]{2,40})',
+        r'(?:tìm|kiếm|xem|tim|kiem)\s+(?:bệnh\s*nhân\s+|benh\s*nhan\s+)?(' + name_cap + r')',
+        r'(?:báo\s*cáo|bao\s*cao|kết\s*luận|ket\s*luan|hồ\s*sơ|ho\s*so)\s*(?:của|cua|cho)\s+(' + name_cap + r')',
+        r'(?:của|cua|cho|về|ve)\s+(' + name_cap + r')',
+        r'(?:của|về|cua|ve)\s+([A-ZÀ-Ỹa-zà-ỹ\s]{6,40}?)(?=\s+là|\s+có|\s+bị|\?|$)',
     ]
-    
-    skip_words = STOP_WORDS | {
-        'viêm', 'ung', 'thư', 'gãy', 'thoái', 'hóa', 'sỏi', 'xơ',
-        'phổi', 'gan', 'xương', 'khớp', 'tim', 'não', 'bụng',
-        'nguy', 'cơ', 'án', 'findings',
-    }
     
     for pattern in patterns:
         matches = re.findall(pattern, text, re.IGNORECASE)
         for m in matches:
-            name = m.strip()
-            words = name.split()
-            if len(words) >= 2 and not any(w.lower() in skip_words for w in words):
-                if name not in names:
-                    names.append(name)
-    
-    # Pattern 2: Free-standing Vietnamese names (2-4 capitalized words)
-    free_pattern = r'^([A-ZÀ-Ỹ][a-zà-ỹ]+(?:\s+[A-ZÀ-Ỹ][a-zà-ỹ]*){1,3})(?=\s+[a-zà-ỹ]+)'
-    m = re.match(free_pattern, text.strip())
-    if m:
-        name = m.group(1).strip()
-        words = name.split()
-        if len(words) >= 2 and not any(w.lower() in skip_words for w in words):
-            if name not in names:
-                names.append(name)
-    
+            _add(m)
+
+    # Cả câu chỉ là tên BN viết hoa: "Do My Truc Van"
+    bare = text.strip()
+    bare_words = bare.split()
+    if 2 <= len(bare_words) <= 5:
+        if all(re.match(r'^[A-ZÀ-Ỹ][a-zà-ỹ]*$', w) for w in bare_words):
+            _add(bare)
+
     return names
 
 
 def _extract_time(text: str) -> tuple:
-    """Extract month and year."""
+    """Extract month and year (có hoặc không dấu)."""
+    from graph.queries import _remove_diacritics
+    folded = _remove_diacritics(text.lower())
+
     month = None
     year = None
-    
-    month_match = re.search(r'tháng\s*(\d{1,2})', text)
+
+    month_match = re.search(r'thang\s*(\d{1,2})\b', folded)
     if month_match:
         m = int(month_match.group(1))
         if 1 <= m <= 12:
             month = m
-    
-    year_match = re.search(r'(\d{4})', text)
+
+    year_match = re.search(r'(?:nam|năm)\s*(\d{4})', folded)
+    if not year_match:
+        year_match = re.search(r'\b(\d{4})\b', folded)
     if year_match:
         y = int(year_match.group(1))
         if 2000 <= y <= 2030:
             year = y
-    
+
     return month, year
 
 
@@ -474,7 +647,27 @@ def _extract_keywords(text: str) -> List[str]:
 
 def has_entities(pq: ProcessedQuery) -> bool:
     """Check if query has any entities."""
-    return bool(pq.diseases or pq.patient_names or pq.body_parts)
+    if pq.intent == 'clinical':
+        return False
+    valid_patients = [n for n in pq.patient_names if _is_plausible_patient_name(n)]
+    return bool(pq.diseases or valid_patients or pq.body_parts)
+
+
+def is_clinical_knowledge_query(query: str, pq: ProcessedQuery) -> bool:
+    """Câu hỏi kiến thức lâm sàng — không tra cứu ca PACS."""
+    if pq.intent == 'clinical':
+        return True
+    from graph.queries import _remove_diacritics
+    folded = _remove_diacritics(query.lower())
+    if re.search(
+        r'(?:bac\s*si|bác\s*sĩ).{0,80}(?:chi\s*dinh|chỉ\s*định|khuyen|khuyên|thuong\s*lam|thường\s*làm)|'
+        r'(?:chi\s*dinh|chỉ\s*định).{0,50}(?:xet\s*nghiem|xét\s*nghiệm)|'
+        r'(?:xet\s*nghiem|xét\s*nghiệm).{0,40}(?:gi|gì|nao|nào)\s*(?:de|để)?\s*(?:chan\s*doan|chẩn\s*đoán)?',
+        folded,
+    ):
+        valid_patients = [n for n in pq.patient_names if _is_plausible_patient_name(n)]
+        return not valid_patients
+    return False
 
 
 def get_search_query(pq: ProcessedQuery) -> str:

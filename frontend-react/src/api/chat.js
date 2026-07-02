@@ -180,6 +180,8 @@ export async function sendMessage(
 
             if (data.type === "metadata" && onMetadata) {
               onMetadata(data);
+            } else if (data.type === "studies_update" && onMetadata) {
+              onMetadata(data);
             } else if (data.type === "chunk" && onChunk) {
               onChunk(data.content);
             } else if (data.type === "done" && onDone && !doneSignalled) {
