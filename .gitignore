@@ -27,5 +27,6 @@ backend-v2/logs/
 backend-v2/pdf_export/
 run-*.cmd
 AI-Hoang Duc Long.pdf
+frontend-react/public/cv.pdf
 .vscode/
 .idea/

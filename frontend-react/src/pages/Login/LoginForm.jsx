@@ -102,6 +102,20 @@ export default function LoginForm({ onSubmit, loading, error }) {
             </button>
           ))}
         </div>
+        <div style={{ marginTop: '0.75rem', textAlign: 'center' }}>
+          <a
+            href="/api/cv"
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{
+              display: 'inline-block', padding: '0.35rem 0.9rem', borderRadius: '999px',
+              fontSize: '0.8rem', textDecoration: 'none', color: '#93c5fd',
+              border: '1px solid rgba(147,197,253,0.4)', background: 'rgba(147,197,253,0.06)',
+            }}
+          >
+            CV of me
+          </a>
+        </div>
       </div>
     </div>
   )

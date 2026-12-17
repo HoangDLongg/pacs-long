@@ -120,8 +120,18 @@ export default function Sidebar({ mobileOpen = false, onClose }) {
         })}
       </nav>
 
-      {/* Footer: User info + Logout */}
+      {/* Footer: User info + CV + Logout */}
       <div className="sidebar__footer">
+        <a
+          href="/api/cv"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="sidebar__link"
+          style={{ marginBottom: '4px', textDecoration: 'none' }}
+        >
+          <AppIcon name="report" className="sidebar__icon" size={18} />
+          <span className="sidebar__label">CV of me</span>
+        </a>
         <div className="sidebar__user">
           <div className="sidebar__avatar">{initials}</div>
           <div>

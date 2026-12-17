@@ -272,6 +272,21 @@ def health_check():
 
 
 # ====================== Editor Page ======================
+@app.get("/api/cv")
+def get_cv_pdf():
+    """Serve CV PDF without COEP headers so Chrome's built-in PDF viewer renders it inline."""
+    cv_path = os.path.abspath(
+        os.path.join(os.path.dirname(__file__), "..", "frontend-react", "public", "cv.pdf")
+    )
+    if not os.path.exists(cv_path):
+        raise HTTPException(status_code=404, detail="CV not found")
+    return FileResponse(
+        cv_path,
+        media_type="application/pdf",
+        headers={"Content-Disposition": "inline; filename=Hoang_Duc_Long_CV.pdf"},
+    )
+
+
 @app.get("/editor")
 def editor_page():
     """Trang DICOM Name Editor"""
