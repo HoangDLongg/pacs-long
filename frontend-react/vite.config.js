@@ -17,10 +17,21 @@ export default defineConfig({
 
   server: {
     port: 5173,
+    allowedHosts: true,   // cho phép truy cập qua tunnel (Cloudflare / ngrok)
     proxy: {
       '/api': {
         target: 'http://localhost:8000',
         changeOrigin: true,
+        timeout: 600000,
+        proxyTimeout: 600000,
+      },
+      // Chatbot RAG service (port 8001) — cùng origin để dùng được qua tunnel
+      '/rag': {
+        target: 'http://localhost:8001',
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/rag/, ''),
+        timeout: 600000,
+        proxyTimeout: 600000,
       },
     },
     headers: {
@@ -43,6 +54,11 @@ export default defineConfig({
 
   worker: {
     format: 'es',
+  },
+
+  // `vite preview` (bản build production) dùng lại proxy/headers/allowedHosts của server
+  preview: {
+    port: 4173,
   },
 
   assetsInclude: ['**/*.wasm'],

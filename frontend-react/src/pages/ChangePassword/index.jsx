@@ -8,7 +8,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 
-const API = import.meta.env.VITE_API_URL || ''
+const API = import.meta.env.VITE_API_URL ?? ''
 
 export default function ChangePasswordPage() {
   const navigate = useNavigate()
@@ -65,7 +65,7 @@ export default function ChangePasswordPage() {
   return (
     <div className="page-content" style={{ maxWidth: 480, margin: '0 auto' }}>
       <div className="card">
-        <h1 style={{ marginBottom: 'var(--space-4)' }}>🔑 Đổi mật khẩu</h1>
+        <h1 style={{ marginBottom: 'var(--space-4)'}}>Đổi mật khẩu</h1>
 
         {user?.must_change_password && (
           <div className="alert alert--warning" style={{ marginBottom: 'var(--space-4)' }}>

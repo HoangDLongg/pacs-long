@@ -59,12 +59,35 @@ def get_report(
         """, (study_id,))
         report = cursor.fetchone()
 
+        # Get AI analysis results (always, even if no report yet)
+        ai_analysis = None
+        try:
+            cursor.execute("""
+                SELECT findings, predictions, confidence, model_version, analyzed_at
+                FROM ai_analysis 
+                WHERE study_id = %s
+                ORDER BY analyzed_at DESC LIMIT 1
+            """, (study_id,))
+            ai_result = cursor.fetchone()
+            if ai_result:
+                ai_analysis = {
+                    "findings": ai_result["findings"],
+                    "predictions": ai_result["predictions"],
+                    "confidence": ai_result["confidence"],
+                    "model_version": ai_result["model_version"],
+                    "analyzed_at": str(ai_result["analyzed_at"]) if ai_result["analyzed_at"] else None
+                }
+        except Exception:
+            pass
+
         if not report:
-            return {"report": None, "message": "Chưa có báo cáo"}
+            return {"report": None, "ai_analysis": ai_analysis, "message": "Chưa có báo cáo"}
 
         # Loại bỏ embedding khỏi response (vector 1024d — không cần gửi FE)
         row = dict(report)
         row.pop("embedding", None)
+        row["ai_analysis"] = ai_analysis
+        
         return {"report": row}
     finally:
         cursor.close()
@@ -121,6 +144,22 @@ def create_report(
             import logging
             logging.getLogger(__name__).warning(f"Auto-embed failed for report {report_id}: {embed_err}")
 
+        # Auto-chunk report cho document RAG search
+        try:
+            from core.document_ingestion import ingest_report_text
+            full_text = f"{body.findings}\n\n{body.conclusion}"
+            if body.recommendation:
+                full_text += f"\n\n{body.recommendation}"
+            ingest_report_text(
+                report_id=report_id,
+                study_id=body.study_id,
+                text=full_text,
+                doctor_id=current_user.id,
+            )
+        except Exception as chunk_err:
+            import logging
+            logging.getLogger(__name__).warning(f"Auto-chunk failed for report {report_id}: {chunk_err}")
+
         conn.commit()
         return {"id": report_id, "message": "Tạo báo cáo thành công"}
 
@@ -175,6 +214,32 @@ def update_report(
             import logging
             logging.getLogger(__name__).warning(f"Re-embed failed for report {report_id}: {embed_err}")
 
+        # Re-ingest document chunks khi update report
+        try:
+            from core.document_ingestion import ingest_report_text
+            # Xóa chunks cũ
+            cursor.execute("""
+                DELETE FROM rag_document_chunks 
+                WHERE document_id IN (
+                    SELECT id FROM rag_documents WHERE filename LIKE %s
+                )
+            """, (f"report_{report_id}_%",))
+            cursor.execute("DELETE FROM rag_documents WHERE filename LIKE %s", (f"report_{report_id}_%",))
+            
+            # Ingest lại
+            full_text = f"{body.findings}\n\n{body.conclusion}"
+            if body.recommendation:
+                full_text += f"\n\n{body.recommendation}"
+            ingest_report_text(
+                report_id=report_id,
+                study_id=body.study_id,
+                text=full_text,
+                doctor_id=current_user.id,
+            )
+        except Exception as chunk_err:
+            import logging
+            logging.getLogger(__name__).warning(f"Re-chunk failed for report {report_id}: {chunk_err}")
+
         conn.commit()
         return {"message": "Cập nhật báo cáo thành công"}
 
@@ -225,6 +290,19 @@ def export_pdf(
             raise HTTPException(status_code=404, detail="Không tìm thấy báo cáo để xuất PDF")
 
         data = dict(data)
+        
+        # Get AI analysis results
+        cursor.execute("""
+            SELECT findings, predictions, confidence, model_version, analyzed_at
+            FROM ai_analysis 
+            WHERE study_id = %s
+            ORDER BY analyzed_at DESC LIMIT 1
+        """, (study_id,))
+        ai_result = cursor.fetchone()
+        if ai_result:
+            data["ai_analysis"] = dict(ai_result)
+        else:
+            data["ai_analysis"] = None
     finally:
         cursor.close()
         release_connection(conn)
@@ -236,8 +314,12 @@ def export_pdf(
         from reportlab.lib.units import cm
         from reportlab.lib import colors
         from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, HRFlowable
-        from reportlab.pdfbase import pdfmetrics
-        from reportlab.pdfbase.ttfonts import TTFont
+
+        # Đăng ký font Unicode cho tiếng Việt
+        from core.pdf_fonts import register_reportlab_fonts
+        font_info = register_reportlab_fonts()
+        font_regular = font_info[0] if font_info else "Helvetica"
+        font_bold = font_info[1] if font_info else "Helvetica-Bold"
 
         buffer = BytesIO()
         doc = SimpleDocTemplate(buffer, pagesize=A4,
@@ -245,6 +327,13 @@ def export_pdf(
                                 topMargin=2*cm, bottomMargin=2*cm)
 
         styles = getSampleStyleSheet()
+
+        # Tùy chỉnh styles để dùng font Unicode
+        styles["Title"].fontName = font_bold
+        styles["Normal"].fontName = font_regular
+        styles["Heading1"].fontName = font_bold
+        styles["Heading2"].fontName = font_bold
+
         story = []
 
         # Header bệnh viện (spec FR-010)
@@ -269,8 +358,8 @@ def export_pdf(
         ]
         t = Table(patient_info, colWidths=[4*cm, 13*cm])
         t.setStyle(TableStyle([
-            ("FONTNAME",  (0, 0), (-1, -1), "Helvetica"),
-            ("FONTNAME",  (0, 0), (0, -1), "Helvetica-Bold"),
+            ("FONTNAME",  (0, 0), (-1, -1), font_regular),
+            ("FONTNAME",  (0, 0), (0, -1), font_bold),
             ("FONTSIZE",  (0, 0), (-1, -1), 10),
             ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
         ]))
@@ -290,6 +379,25 @@ def export_pdf(
             story.append(Paragraph("<b>ĐỀ NGHỊ:</b>", styles["Heading2"]))
             story.append(Paragraph(data["recommendation"], styles["Normal"]))
             story.append(Spacer(1, 0.3*cm))
+
+        # AI Analysis section
+        ai = data.get("ai_analysis")
+        if ai:
+            story.append(Spacer(1, 0.3*cm))
+            story.append(HRFlowable(width="100%", thickness=0.5, color=colors.blue))
+            story.append(Paragraph("<b>ĐÁNH GIÁ AI (Tham khảo):</b>", styles["Heading2"]))
+            
+            if ai.get("predictions"):
+                story.append(Paragraph(f"<b>Chẩn đoán:</b> {ai['predictions']}", styles["Normal"]))
+            if ai.get("confidence"):
+                conf_pct = f"{float(ai['confidence']) * 100:.1f}%" if ai['confidence'] else "N/A"
+                story.append(Paragraph(f"<b>Độ tin cậy:</b> {conf_pct}", styles["Normal"]))
+            if ai.get("findings"):
+                story.append(Paragraph(f"<b>Nhận xét:</b> {ai['findings']}", styles["Normal"]))
+            if ai.get("model_version"):
+                story.append(Paragraph(f"<i>Model: {ai['model_version']}</i>", styles["Normal"]))
+            story.append(Spacer(1, 0.2*cm))
+            story.append(Paragraph("<i>Lưu ý: Kết quả AI chỉ mang tính tham khảo, cần bác sĩ xác nhận.</i>", styles["Normal"]))
 
         # Chữ ký bác sĩ
         story.append(Spacer(1, 1*cm))

@@ -1,6 +1,7 @@
 # api/dicom.py
 import os
 import sys
+import logging
 import requests
 
 from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Request
@@ -14,6 +15,7 @@ from core.dicom_parser import DicomParser
 from core.orthanc_client import OrthancClient
 from database.connection import get_connection, release_connection
 from models.user import User
+from core.audit_logger import log_action, AuditAction
 from config import ORTHANC_URL
 
 router = APIRouter(prefix="/api/dicom", tags=["DICOM"])
@@ -74,7 +76,11 @@ async def upload_dicom(
             orthanc_study_id = ""
             print(f"[WARN] Orthanc upload failed: {e}")
 
-        # 3. Upsert study (spec edge: trùng StudyUID → update, không duplicate)
+        # 3. Upsert study — kiểm tra trước để biết insert hay update
+        cursor.execute("SELECT id FROM studies WHERE study_uid = %s", (metadata["study_uid"],))
+        existing_study = cursor.fetchone()
+        is_update = existing_study is not None
+
         cursor.execute("""
             INSERT INTO studies (study_uid, patient_id, study_date, modality,
                                  body_part, description, technician_id, orthanc_id, num_instances)
@@ -90,9 +96,15 @@ async def upload_dicom(
             metadata.get("modality") if metadata.get("modality") in ("CR", "CT", "MR", "US", "DX", "MG") else None,
             metadata.get("body_part"),
             metadata.get("study_description"),
-            current_user.id,          # ← FIX: User object, không phải dict
+            current_user.id,
             orthanc_study_id
         ))
+        study_db_id_for_ai = cursor.fetchone()["id"]
+        
+        if is_update:
+            print(f"[UPLOAD] Study UID {metadata['study_uid']} already exists → UPDATED (id={study_db_id_for_ai})")
+        else:
+            print(f"[UPLOAD] NEW study created: id={study_db_id_for_ai}, uid={metadata['study_uid']}")
 
         # 4. Auto-tạo tài khoản patient (spec Q1: auto-create khi upload)
         cursor.execute("SELECT id FROM users WHERE username = %s", (metadata["patient_id"],))
@@ -109,12 +121,62 @@ async def upload_dicom(
             ))
 
         conn.commit()
+        
+        # 6. Run AI analysis directly from file bytes (no Orthanc needed)
+        ai_queued = False
+        try:
+            from core.ai_analysis import analyze_dicom_bytes, store_ai_results
+            import threading
+            
+            def run_ai_from_bytes():
+                try:
+                    logger_ai = logging.getLogger("ai_analysis")
+                    print(f"[AI] Starting analysis for study {study_db_id_for_ai}")
+                    analysis = analyze_dicom_bytes(file_bytes, file.filename)
+                    print(f"[AI] Analysis result: success={analysis.get('success')}, error={analysis.get('error', 'none')}, findings={len(analysis.get('findings', []))}")
+                    if analysis.get('success'):
+                        # Get patient_id from study
+                        conn_ai = get_connection()
+                        cur_ai = conn_ai.cursor()
+                        cur_ai.execute("SELECT patient_id FROM studies WHERE id = %s", (study_db_id_for_ai,))
+                        prow = cur_ai.fetchone()
+                        if prow:
+                            store_ai_results(
+                                prow[0],           # patient_id
+                                study_db_id_for_ai, # study_id
+                                analysis['findings'],
+                                analysis['predictions'],
+                                analysis['confidence'],
+                                cur_ai             # db_cursor
+                            )
+                            conn_ai.commit()
+                            print(f"[AI] Results stored for study {study_db_id_for_ai} into DB!")
+                        else:
+                            print(f"[AI] WARNING: Study {study_db_id_for_ai} not found in DB")
+                        cur_ai.close()
+                        release_connection(conn_ai)
+                    else:
+                        print(f"[AI] ERROR: Analysis failed: {analysis.get('error', 'unknown')}")
+                except Exception as e:
+                    import traceback
+                    print(f"[AI] Background FATAL ERROR: {e}\n{traceback.format_exc()}")
+            
+            thread = threading.Thread(target=run_ai_from_bytes, daemon=True)
+            thread.start()
+            ai_queued = True
+        except Exception as ai_err:
+            print(f"[WARN] AI analysis trigger failed: {ai_err}")
+        
         return {
             "status": "success",
-            "message": f"Uploaded {file.filename}",
+            "message": f"{'Cập nhật' if is_update else 'Tạo mới'} {file.filename}",
+            "is_update": is_update,
+            "study_id": study_db_id_for_ai,
             "patient_id": metadata["patient_id"],
             "study_uid": metadata["study_uid"],
-            "orthanc_id": orthanc_study_id
+            "orthanc_id": orthanc_study_id,
+            "report_extracted": False,
+            "ai_analysis_queued": ai_queued,
         }
 
     except HTTPException:
@@ -235,23 +297,25 @@ def get_wado(
 
     # 3. Study ownership check (Task 3.3)
     # Patient roles can only view DICOM belonging to their own studies.
-    # Bug fix 2026-05-22: previous query ignored objectId entirely → any patient
-    # with ≥1 study could view ANY instance. Now resolve objectId → ParentStudy
-    # via Orthanc, then verify our studies.patient_id == user.linked_patient_id.
     user_role = payload.get("role", "")
     if user_role == "patient":
-        user_patient_id = payload.get("linked_patient_id")
-        if not user_patient_id:
-            raise HTTPException(status_code=403, detail="Tài khoản patient chưa link bệnh nhân")
-
-        instance_meta = OrthancClient.get_instance(objectId)
-        if not instance_meta or not instance_meta.get("ParentStudy"):
-            raise HTTPException(status_code=404, detail="Instance không tồn tại")
-        parent_study_orthanc_id = instance_meta["ParentStudy"]
-
+        user_id = int(payload["sub"])
         conn = get_connection()
         cur = conn.cursor(cursor_factory=RealDictCursor)
         try:
+            cur.execute(
+                "SELECT linked_patient_id FROM users WHERE id = %s AND is_active = TRUE",
+                (user_id,),
+            )
+            user_row = cur.fetchone()
+            if not user_row or not user_row["linked_patient_id"]:
+                raise HTTPException(status_code=403, detail="Tài khoản patient chưa link bệnh nhân")
+            user_patient_id = user_row["linked_patient_id"]
+
+            parent_study_orthanc_id = OrthancClient.get_instance_parent_study(objectId)
+            if not parent_study_orthanc_id:
+                raise HTTPException(status_code=404, detail="Instance không tồn tại")
+
             cur.execute("""
                 SELECT s.patient_id
                 FROM studies s

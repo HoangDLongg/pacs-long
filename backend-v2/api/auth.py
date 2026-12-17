@@ -156,6 +156,8 @@ def change_password(
 
     Task 3.5: Patient account auto-created với password = PatientID@ → phải đổi.
     """
+    if current_user.username in ("bacsi.demo", "ktv.demo", "AP-95DK"):
+        raise HTTPException(status_code=403, detail="Tài khoản demo không được phép đổi mật khẩu")
     if not AuthUtils.verify_password(body.old_password, current_user.password_hash):
         raise HTTPException(status_code=400, detail="Mật khẩu cũ không đúng")
 
@@ -173,4 +175,4 @@ def change_password(
         user_id=current_user.id, username=current_user.username, role=current_user.role
     )
 
-    return {"message": "Đổi mật khẩu thành công"}
+    return {"message": "Đổi mật khẩu thành công"}

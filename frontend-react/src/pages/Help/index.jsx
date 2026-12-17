@@ -15,7 +15,7 @@ export default function HelpPage() {
     {
       role: 'doctor',
       title: 'Bác sĩ',
-      icon: '🩺',
+      icon: '',
       tasks: [
         'Xem danh sách ca chụp (Worklist)',
         'Viết báo cáo chẩn đoán',
@@ -26,7 +26,7 @@ export default function HelpPage() {
     {
       role: 'technician',
       title: 'Kỹ thuật viên',
-      icon: '🔬',
+      icon: '',
       tasks: [
         'Upload file DICOM (.dcm)',
         'Xem Worklist và trạng thái ca',
@@ -36,7 +36,7 @@ export default function HelpPage() {
     {
       role: 'admin',
       title: 'Quản trị viên',
-      icon: '⚙️',
+      icon: '',
       tasks: [
         'Quản lý tài khoản người dùng',
         'Xem thống kê hệ thống',
@@ -46,7 +46,7 @@ export default function HelpPage() {
     {
       role: 'patient',
       title: 'Bệnh nhân',
-      icon: '👤',
+      icon: '',
       tasks: [
         'Xem ca chụp của mình',
         'Đọc kết quả báo cáo',
@@ -105,7 +105,7 @@ export default function HelpPage() {
 
       {/* RAG examples */}
       <div className="card" style={{ marginTop: 'var(--space-5)' }}>
-        <h2 style={{ marginBottom: 'var(--space-3)' }}>🔍 Ví dụ tìm kiếm RAG</h2>
+        <h2 style={{ marginBottom: 'var(--space-3)' }}>Ví dụ tìm kiếm RAG</h2>
         <p style={{ marginBottom: 'var(--space-3)', color: 'var(--text-secondary)' }}>
           Gõ câu hỏi tự nhiên bằng tiếng Việt hoặc tiếng Anh:
         </p>
@@ -126,7 +126,7 @@ export default function HelpPage() {
 
       {/* Quick actions */}
       <div className="card" style={{ marginTop: 'var(--space-4)' }}>
-        <h2 style={{ marginBottom: 'var(--space-3)' }}>⚡ Thao tác nhanh</h2>
+        <h2 style={{ marginBottom: 'var(--space-3)' }}> Thao tác nhanh</h2>
         <div style={{ display: 'flex', gap: 'var(--space-3)', flexWrap: 'wrap' }}>
           <button className="btn btn--primary" onClick={() => navigate('/worklist')}>
             Worklist
@@ -144,7 +144,7 @@ export default function HelpPage() {
 
       {/* Support */}
       <div style={{ marginTop: 'var(--space-5)', textAlign: 'center', color: 'var(--text-secondary)' }}>
-        <p>Cần hỗ trợ? Liên hệ quản trị viên hoặc gửi email: <strong>support@pacs.local</strong></p>
+        <p>Cần hỗ trợ? Liên hệ quản trị viên hoặc gửi email: <strong>hoanglong1712004@gmail.com</strong></p>
       </div>
     </div>
   )

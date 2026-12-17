@@ -4,10 +4,11 @@
 
 import { useState } from 'react'
 
-const TEST_ACCOUNTS = [
-  { username: 'admin',     password: 'admin123',  label: 'Admin'          },
-  { username: 'dr.nam',    password: 'doctor123', label: 'Bac si'         },
-  { username: 'tech.hung', password: 'tech123',   label: 'Ky thuat vien' },
+// Tai khoan demo cho nha tuyen dung / nguoi xem (du lieu cong khai TCIA, ViX-Ray)
+const DEMO_ACCOUNTS = [
+  { label: 'Bac si', username: 'bacsi.demo', password: 'Demo@2026' },
+  { label: 'Ky thuat vien', username: 'ktv.demo', password: 'Demo@2026' },
+  { label: 'Benh nhan', username: 'AP-95DK', password: 'AP-95DK@' },
 ]
 
 export default function LoginForm({ onSubmit, loading, error }) {
@@ -20,112 +21,49 @@ export default function LoginForm({ onSubmit, loading, error }) {
     onSubmit(username.trim(), password)
   }
 
-  function fillTestAccount(account) {
-    setUsername(account.username)
-    setPassword(account.password)
-  }
-
   return (
     <div>
       {/* Form */}
       <form id="login-form" onSubmit={handleSubmit}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-
+        <div className="login-form">
           {/* Username */}
           <div>
-            <label style={{
-              display: 'block',
-              fontSize: 12,
-              fontWeight: 600,
-              color: 'rgba(255,255,255,0.6)',
-              marginBottom: 6,
-            }}>
+            <label className="login-form__label">
               Tai khoan
             </label>
             <input
               id="input-username"
               type="text"
+              className="login-form__input"
               placeholder="Nhap username"
               value={username}
               onChange={e => setUsername(e.target.value)}
               autoComplete="username"
               autoFocus
               disabled={loading}
-              style={{
-                width: '100%',
-                padding: '10px 14px',
-                background: 'rgba(255,255,255,0.06)',
-                border: '1px solid rgba(255,255,255,0.12)',
-                borderRadius: 10,
-                color: '#e0e6ed',
-                fontSize: 14,
-                outline: 'none',
-                transition: 'all 0.2s',
-                boxSizing: 'border-box',
-              }}
-              onFocus={e => {
-                e.target.style.borderColor = '#4CAF50'
-                e.target.style.boxShadow = '0 0 0 3px rgba(76,175,80,0.12)'
-              }}
-              onBlur={e => {
-                e.target.style.borderColor = 'rgba(255,255,255,0.12)'
-                e.target.style.boxShadow = 'none'
-              }}
             />
           </div>
 
           {/* Password */}
           <div>
-            <label style={{
-              display: 'block',
-              fontSize: 12,
-              fontWeight: 600,
-              color: 'rgba(255,255,255,0.6)',
-              marginBottom: 6,
-            }}>
+            <label className="login-form__label">
               Mat khau
             </label>
             <input
               id="input-password"
               type="password"
+              className="login-form__input"
               placeholder="Nhap mat khau"
               value={password}
               onChange={e => setPassword(e.target.value)}
               autoComplete="current-password"
               disabled={loading}
-              style={{
-                width: '100%',
-                padding: '10px 14px',
-                background: 'rgba(255,255,255,0.06)',
-                border: '1px solid rgba(255,255,255,0.12)',
-                borderRadius: 10,
-                color: '#e0e6ed',
-                fontSize: 14,
-                outline: 'none',
-                transition: 'all 0.2s',
-                boxSizing: 'border-box',
-              }}
-              onFocus={e => {
-                e.target.style.borderColor = '#4CAF50'
-                e.target.style.boxShadow = '0 0 0 3px rgba(76,175,80,0.12)'
-              }}
-              onBlur={e => {
-                e.target.style.borderColor = 'rgba(255,255,255,0.12)'
-                e.target.style.boxShadow = 'none'
-              }}
             />
           </div>
 
           {/* Error */}
           {error && (
-            <div style={{
-              padding: '8px 12px',
-              borderRadius: 8,
-              background: 'rgba(239,83,80,0.12)',
-              border: '1px solid rgba(239,83,80,0.25)',
-              color: '#ef5350',
-              fontSize: 13,
-            }}>
+            <div className="login-form__error">
               {error}
             </div>
           )}
@@ -135,80 +73,32 @@ export default function LoginForm({ onSubmit, loading, error }) {
             id="btn-login-submit"
             type="submit"
             disabled={loading || !username.trim() || !password}
-            style={{
-              width: '100%',
-              padding: '12px',
-              border: 'none',
-              borderRadius: 10,
-              fontSize: 14,
-              fontWeight: 700,
-              cursor: 'pointer',
-              color: '#fff',
-              background: loading ? '#333' : 'linear-gradient(135deg, #4CAF50, #2E7D32)',
-              transition: 'all 0.2s',
-              marginTop: 4,
-              opacity: (!username.trim() || !password) ? 0.5 : 1,
-            }}
+            className="login-form__submit"
           >
             {loading ? 'Dang dang nhap...' : 'Dang nhap'}
           </button>
-
         </div>
       </form>
 
-      {/* Divider */}
-      <div style={{
-        height: 1,
-        background: 'rgba(255,255,255,0.08)',
-        margin: '20px 0',
-      }} />
-
-      {/* Test accounts */}
-      <div>
-        <p style={{
-          fontSize: 10,
-          color: 'rgba(255,255,255,0.35)',
-          textTransform: 'uppercase',
-          letterSpacing: '0.1em',
-          marginBottom: 8,
-        }}>
-          Test nhanh
-        </p>
-
-        <div style={{ display: 'flex', gap: 6 }}>
-          {TEST_ACCOUNTS.map(account => (
+      {/* Demo accounts */}
+      <div style={{ marginTop: '1.25rem', paddingTop: '1rem', borderTop: '1px dashed rgba(127,127,127,0.35)' }}>
+        <div style={{ fontSize: '0.8rem', opacity: 0.75, marginBottom: '0.5rem', textAlign: 'center' }}>
+          Dung thu nhanh voi tai khoan demo
+        </div>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'center' }}>
+          {DEMO_ACCOUNTS.map(acc => (
             <button
-              key={account.username}
+              key={acc.username}
               type="button"
-              onClick={() => fillTestAccount(account)}
               disabled={loading}
+              onClick={() => { setUsername(acc.username); setPassword(acc.password); onSubmit(acc.username, acc.password) }}
+              title={`${acc.username} / ${acc.password}`}
               style={{
-                flex: 1,
-                padding: '6px 4px',
-                border: '1px solid rgba(255,255,255,0.1)',
-                borderRadius: 8,
-                background: 'rgba(255,255,255,0.04)',
-                color: 'rgba(255,255,255,0.6)',
-                fontSize: 11,
-                cursor: 'pointer',
-                transition: 'all 0.2s',
-                textAlign: 'center',
-              }}
-              onMouseEnter={e => {
-                e.target.style.borderColor = 'rgba(76,175,80,0.4)'
-                e.target.style.background = 'rgba(76,175,80,0.08)'
-              }}
-              onMouseLeave={e => {
-                e.target.style.borderColor = 'rgba(255,255,255,0.1)'
-                e.target.style.background = 'rgba(255,255,255,0.04)'
+                padding: '0.4rem 0.75rem', borderRadius: '999px', fontSize: '0.8rem', cursor: 'pointer',
+                border: '1px solid rgba(59,130,246,0.5)', background: 'rgba(59,130,246,0.08)', color: 'inherit',
               }}
             >
-              <div style={{ fontFamily: 'monospace', fontSize: 12, color: '#4CAF50', marginBottom: 2 }}>
-                {account.username}
-              </div>
-              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.35)' }}>
-                {account.label}
-              </div>
+              {acc.label}
             </button>
           ))}
         </div>

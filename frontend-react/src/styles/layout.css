@@ -11,7 +11,10 @@
   grid-template-areas:
     "sidebar topbar"
     "sidebar main";
-  min-height: 100vh;
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
   background: var(--bg-base);
 }
 
@@ -58,7 +61,7 @@
 }
 
 .sidebar__subtitle {
-  font-size: 9px;
+  font-size: var(--text-xs);
   font-weight: var(--font-semibold);
   color: var(--color-brand-light);
   text-transform: uppercase;
@@ -99,7 +102,7 @@
 .sidebar__link:hover {
   background: var(--grad-glass);
   color: var(--text-primary);
-  transform: translateX(3px);
+  transform: translateX(1px);
 }
 
 .sidebar__link--active {
@@ -118,10 +121,9 @@
 }
 
 .sidebar__icon {
-  width: 18px;
-  height: 18px;
   flex-shrink: 0;
   opacity: 0.7;
+  color: currentColor;
 }
 
 .sidebar__link--active .sidebar__icon {
@@ -187,17 +189,35 @@
   align-items: center;
   justify-content: space-between;
   padding: 0 var(--space-6);
-  background: linear-gradient(90deg, var(--bg-elevated) 0%, rgba(19, 32, 53, 0.95) 100%);
+  background: var(--bg-elevated);
   border-bottom: 1px solid var(--border);
   min-height: var(--topbar-h);
   z-index: 10;
-  backdrop-filter: blur(12px);
 }
 
 .topbar__left {
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  min-width: 0;
+}
+
+.topbar__menu-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.sidebar-backdrop {
+  display: none;
 }
 
 .topbar__breadcrumb {
@@ -215,6 +235,26 @@
   display: flex;
   align-items: center;
   gap: var(--space-4);
+}
+
+.topbar__user-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+}
+
+.topbar__user-name {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar__logout {
+  gap: var(--space-2);
+  margin-top: var(--space-2);
 }
 
 .topbar__btn {
@@ -242,9 +282,13 @@
 .main-content {
   grid-area: main;
   padding: var(--space-6);
+  min-width: 0;
+  min-height: 0;
+  overflow-x: hidden;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   background: var(--bg-base);
-  animation: fadeIn 300ms ease;
+  animation: fadeIn 200ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* ===== ROLE BADGE ===== */
@@ -331,5 +375,99 @@
   .sidebar__footer .btn {
     padding: var(--space-2);
     font-size: 0;
+  }
+}
+
+@media (max-width: 768px) {
+  .app-layout {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "topbar"
+      "main";
+  }
+
+  .topbar {
+    padding: 0 var(--space-3);
+  }
+
+  .topbar__menu-btn {
+    display: inline-flex;
+  }
+
+  .topbar__breadcrumb,
+  .topbar__user-chip {
+    display: none;
+  }
+
+  .topbar__page-title {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 260px;
+    z-index: 60;
+    transform: translateX(-100%);
+    transition: transform 0.22s ease;
+  }
+
+  .sidebar--open {
+    transform: translateX(0);
+  }
+
+  .sidebar__label,
+  .sidebar__title,
+  .sidebar__subtitle,
+  .sidebar__user-name,
+  .sidebar__user-role {
+    display: block;
+  }
+
+  .sidebar__header {
+    justify-content: flex-start;
+    padding: var(--space-4) var(--space-5);
+  }
+
+  .sidebar__link {
+    justify-content: flex-start;
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .sidebar__user {
+    justify-content: flex-start;
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .sidebar__footer .btn {
+    padding: var(--space-2) var(--space-3);
+    font-size: var(--text-sm);
+  }
+
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    z-index: 50;
+  }
+
+  .main-content {
+    padding: var(--space-3);
+  }
+
+  .page-header {
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-bottom: var(--space-4);
+  }
+
+  .stats-row {
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--space-3);
   }
 }

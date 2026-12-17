@@ -22,6 +22,7 @@ from slowapi.util import get_remote_address
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from core.auth_utils import AuthUtils
+from core.audit_logger import log_action, AuditAction
 from models.user import User
 import config
 
@@ -34,6 +35,10 @@ limiter = Limiter(key_func=get_remote_address)
 class AskRequest(BaseModel):
     """Câu hỏi tự nhiên"""
     question: str = Field(..., min_length=1, description="Câu hỏi (VD: 'tổn thương phổi dạng nốt')")
+    summarize: bool = Field(
+        default=True,
+        description="False = chỉ hybrid search, không gọi Ollama (nhanh ~2-5s)",
+    )
 
 
 @router.post("/ask")
@@ -79,6 +84,8 @@ def ask_endpoint(
     from core.rag_safety import should_refuse, get_refusal_result
     refused, refusal_reason = should_refuse(question)
     if refused:
+        log_action(request, AuditAction.RAG_REFUSAL, detail=f"question={question[:100]}",
+                   user_id=current_user.id, username=current_user.username, role=current_user.role)
         return get_refusal_result(question, refusal_reason)
 
     if intent == "PATIENT_LOOKUP":
@@ -105,22 +112,37 @@ def ask_endpoint(
         rag_results = hybrid_search(question, top_k=10)
         result["rag_results"] = rag_results
         result["source"] = "hybrid_search"
+        result["rag_pipeline"] = "retrieve"  # R: hybrid search
 
-        # Step 3: Generate (Task 2.1 + 2.2)
-        gen = summarize(question, rag_results)
-        result["answer"] = gen["answer"]
-        result["used_report_ids"] = gen["used_report_ids"]
-        result["citations"] = gen["citations"]
-        result["model"] = gen.get("model")
+        # Step 3: Generate — bỏ qua Ollama khi summarize=False (search nhanh)
+        if body.summarize:
+            result["rag_pipeline"] = "retrieve_augment_generate"  # RAG đủ: R + A + G
+            gen = summarize(question, rag_results)
+            result["answer"] = gen["answer"]
+            result["used_report_ids"] = gen.get("used_report_ids", [])
+            result["citations"] = gen.get("citations", {})
+            result["model"] = gen.get("model")
+            result["fallback"] = gen.get("fallback", False)
 
-        # Step 4: Grounding guard (Task 2.3)
-        if not gen.get("fallback"):
-            context = build_context(rag_results[:5])
-            guard = apply_grounding_guard(gen["answer"], rag_results[:5], context)
-            result["answer"] = guard["answer"]
-            result["grounding"] = guard["grounding"]
-            if guard.get("warning"):
-                result["warning"] = guard["warning"]
+            if not gen.get("fallback"):
+                context = build_context(rag_results[:5])
+                guard = apply_grounding_guard(gen["answer"], rag_results[:5], context)
+                result["answer"] = guard["answer"]
+                result["grounding"] = guard["grounding"]
+                if guard.get("warning"):
+                    result["warning"] = guard["warning"]
+        else:
+            n = len(rag_results)
+            ids_preview = ", ".join(f"#{r['report_id']}" for r in rag_results)
+            result["answer"] = (
+                f"Tìm thấy **{n}** báo cáo liên quan"
+                + (f" ({ids_preview})" if ids_preview else "")
+                + ". Xem danh sách đầy đủ bên dưới."
+                + " Bấm «Tóm tắt AI» nếu cần phân tích chi tiết."
+            )
+            result["used_report_ids"] = [r["report_id"] for r in rag_results]
+            result["fallback"] = True
+            result["fast_search"] = True
 
     # Legacy NL2SQL path — deprecated, gated behind flag
     elif intent == "STRUCTURED" and config.NL2SQL_ENABLED:
@@ -136,4 +158,9 @@ def ask_endpoint(
         else:
             result["answer"] = "Không thể tạo truy vấn từ câu hỏi này."
 
+    # Audit log for every ask request
+    log_action(request, AuditAction.RAG_QUERY, detail=f"intent={intent} question={question[:100]}",
+               user_id=current_user.id, username=current_user.username, role=current_user.role)
+
     return result
+

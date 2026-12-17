@@ -1,64 +1,58 @@
-
+# PACS-mini infrastructure: PostgreSQL (pgvector) + Orthanc + pgAdmin
+# Usage:  docker compose up -d
+# DB credentials are read from ./.env (DB_NAME, DB_USER, DB_PASS) - keep in sync with backend-v2/.env
 services:
   postgres:
     image: pgvector/pgvector:pg16
-    container_name: pacs_postgres
-    restart: always
-    ports:
-      - "${DB_PORT:-5432}:5432"
+    container_name: pacs-postgres
+    restart: unless-stopped
     environment:
       POSTGRES_DB: ${DB_NAME:-pacs_db}
       POSTGRES_USER: ${DB_USER:-pacs_user}
       POSTGRES_PASSWORD: ${DB_PASS:?DB_PASS must be set in .env}
+    ports:
+      - "127.0.0.1:5432:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./backend-v2/database/init_db.sql:/docker-entrypoint-initdb.d/init_db.sql
+      - pg_data:/var/lib/postgresql/data
+      # Run once on first start (empty volume), in alphabetical order
+      - ./backend-v2/database/init_db.sql:/docker-entrypoint-initdb.d/01_init_db.sql:ro
+      - ./backend-v2/migrations/create_document_tables.sql:/docker-entrypoint-initdb.d/02_create_document_tables.sql:ro
+      - ./backend-v2/migrations/add_pipeline_logs.sql:/docker-entrypoint-initdb.d/03_add_pipeline_logs.sql:ro
+      - ./backend-v2/migrations/create_ai_analysis.sql:/docker-entrypoint-initdb.d/04_create_ai_analysis.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-pacs_user} -d ${DB_NAME:-pacs_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
   orthanc:
-    image: orthancteam/orthanc:latest
-    container_name: pacs_orthanc
-    restart: always
+    image: jodogne/orthanc:latest
+    container_name: pacs-orthanc
+    restart: unless-stopped
     ports:
-      - "${ORTHANC_HTTP_PORT:-8042}:8042"   # Web UI + REST API
-      - "${ORTHANC_DICOM_PORT:-4242}:4242"  # DICOM protocol
+      - "127.0.0.1:8042:8042"   # HTTP / REST / WADO
+      - "127.0.0.1:4242:4242"   # DICOM C-STORE
     volumes:
-      - ./orthanc/orthanc.json:/etc/orthanc/orthanc.json:ro
+      # Mount the whole folder so the image's default advanced.json etc. don't duplicate keys
+      - ./orthanc:/etc/orthanc:ro
       - orthanc_data:/var/lib/orthanc/db
 
-  # ========== Dev-only services (Task 3.1) ==========
-  backend:
-    build: ./backend-v2
-    container_name: pacs_backend
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: pacs-pgadmin
     restart: unless-stopped
-    profiles: ["dev", "demo"]
-    ports:
-      - "8000:8000"
     environment:
-      DB_HOST: postgres
-      DB_PORT: 5432
-      DB_NAME: ${DB_NAME:-pacs_db}
-      DB_USER: ${DB_USER:-pacs_user}
-      DB_PASS: ${DB_PASS:?DB_PASS must be set in .env}
-      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
-      ORTHANC_URL: http://orthanc:8042
-      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
-      NL2SQL_ENABLED: "false"
-    depends_on:
-      - postgres
-      - orthanc
-    volumes:
-      - ./backend-v2:/app
-    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
-
-  frontend:
-    build: ./frontend-react
-    container_name: pacs_frontend
-    profiles: ["dev", "demo"]
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@example.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-admin}
+      PGADMIN_CONFIG_SERVER_MODE: "False"
     ports:
-      - "3000:3000"
+      - "127.0.0.1:5050:80"
+    volumes:
+      - ./pgadmin/servers.json:/pgadmin4/servers.json:ro
     depends_on:
-      - backend
+      postgres:
+        condition: service_healthy
 
 volumes:
-  postgres_data:
+  pg_data:
   orthanc_data:

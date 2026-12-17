@@ -26,6 +26,7 @@ export default function ReportPage() {
   const [reportId,    setReportId]  = useState(null)
   const [loadErr,     setLoadErr]   = useState(null)
   const [loading,     setLoading]   = useState(true)
+  const [aiAnalysis,  setAiAnalysis] = useState(null)   // AI model results
 
   // Form fields
   const [findings,        setFindings]        = useState('')
@@ -54,6 +55,11 @@ export default function ReportPage() {
     ]).then(([studyData, reportData]) => {
       setStudy(studyData)
 
+      // Store AI analysis (available even without report)
+      if (reportData?.ai_analysis) {
+        setAiAnalysis(reportData.ai_analysis)
+      }
+
       const r = reportData?.report
       if (r) {
         setReport(r)
@@ -62,6 +68,11 @@ export default function ReportPage() {
         setConclusion(r.conclusion || '')
         setRecommendation(r.recommendation || '')
         setEditMode(false)   // có report → xem trước
+
+        // Store AI analysis from report if available
+        if (r.ai_analysis) {
+          setAiAnalysis(r.ai_analysis)
+        }
 
         // Task 3.7: Check draft khác content server
         try {
@@ -278,6 +289,115 @@ export default function ReportPage() {
             >
               Xem ảnh DICOM
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* ---- AI Analysis Results ---- */}
+      {aiAnalysis && (
+        <div className="card" style={{
+          marginTop: 'var(--space-4)',
+          border: '1px solid rgba(59, 130, 246, 0.3)',
+          background: 'rgba(59, 130, 246, 0.05)'
+        }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-3)' }}>
+            <h3 style={{ margin: 0, fontSize: 'var(--text-lg)', color: '#3b82f6' }}>
+              Phân tích AI (Tham khảo)
+            </h3>
+            <span style={{
+              fontSize: 'var(--text-xs)',
+              color: 'var(--text-muted)',
+              padding: '2px 8px',
+              background: 'rgba(59, 130, 246, 0.1)',
+              borderRadius: 'var(--radius-sm)'
+            }}>
+              {aiAnalysis.model_version || 'TorchXRayVision'}
+            </span>
+          </div>
+
+          {/* Predictions */}
+          {aiAnalysis.predictions && Object.keys(aiAnalysis.predictions).length > 0 && (
+            <div style={{ marginBottom: 'var(--space-3)' }}>
+              <h4 style={{ margin: '0 0 var(--space-2)', fontSize: 'var(--text-sm)', color: 'var(--text-secondary)' }}>
+                Chẩn đoán
+              </h4>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
+                {Object.entries(aiAnalysis.predictions)
+                  .sort(([,a], [,b]) => b - a)
+                  .slice(0, 8)
+                  .map(([disease, score]) => {
+                    const pct = (score * 100).toFixed(1)
+                    const isHigh = score > 0.5
+                    return (
+                      <div key={disease} style={{
+                        padding: 'var(--space-2) var(--space-3)',
+                        background: isHigh ? 'rgba(239, 68, 68, 0.1)' : 'rgba(255, 255, 255, 0.05)',
+                        border: `1px solid ${isHigh ? 'rgba(239, 68, 68, 0.3)' : 'rgba(255, 255, 255, 0.1)'}`,
+                        borderRadius: 'var(--radius-md)',
+                        minWidth: '140px'
+                      }}>
+                        <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', marginBottom: '2px' }}>
+                          {disease}
+                        </div>
+                        <div style={{
+                          fontSize: 'var(--text-sm)',
+                          fontWeight: 600,
+                          color: isHigh ? '#ef4444' : 'var(--text-primary)'
+                        }}>
+                          {pct}%
+                        </div>
+                      </div>
+                    )
+                  })}
+              </div>
+            </div>
+          )}
+
+          {/* Findings */}
+          {aiAnalysis.findings && aiAnalysis.findings.length > 0 && (
+            <div style={{ marginBottom: 'var(--space-3)' }}>
+              <h4 style={{ margin: '0 0 var(--space-2)', fontSize: 'var(--text-sm)', color: 'var(--text-secondary)' }}>
+                Phát hiện bất thường
+              </h4>
+              <ul style={{ margin: 0, paddingLeft: 'var(--space-5)' }}>
+                {aiAnalysis.findings.map((f, i) => (
+                  <li key={i} style={{ marginBottom: 'var(--space-1)', fontSize: 'var(--text-sm)' }}>
+                    <strong>{f.disease}</strong>
+                    <span style={{ color: f.confidence > 0.5 ? '#ef4444' : 'var(--text-muted)', marginLeft: 'var(--space-2)' }}>
+                      ({(f.confidence * 100).toFixed(1)}%)
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* Confidence */}
+          {aiAnalysis.confidence > 0 && (
+            <div style={{ marginBottom: 'var(--space-2)' }}>
+              <span style={{ fontSize: 'var(--text-sm)', color: 'var(--text-secondary)' }}>
+                Độ tin cậy tổng thể: <strong>{(aiAnalysis.confidence * 100).toFixed(1)}%</strong>
+              </span>
+            </div>
+          )}
+
+          {/* Timestamp */}
+          {aiAnalysis.analyzed_at && (
+            <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', marginTop: 'var(--space-2)' }}>
+              Phân tích lúc: {new Date(aiAnalysis.analyzed_at).toLocaleString('vi-VN')}
+            </div>
+          )}
+
+          <div style={{
+            marginTop: 'var(--space-3)',
+            padding: 'var(--space-2) var(--space-3)',
+            background: 'rgba(234, 179, 8, 0.1)',
+            border: '1px solid rgba(234, 179, 8, 0.3)',
+            borderRadius: 'var(--radius-sm)',
+            fontSize: 'var(--text-xs)',
+            color: '#eab308'
+          }}>
+            Lưu ý: Kết quả AI chỉ mang tính tham khảo, cần bác sĩ xác nhận.
           </div>
         </div>
       )}

@@ -5,79 +5,46 @@
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
+import { getHomePath } from '@/utils/homePath'
 import LoginForm from './LoginForm'
 
 export default function LoginPage() {
-  const { login, loading, error, isAuthenticated } = useAuth()
+  const { login, loading, error, isAuthenticated, user } = useAuth()
   const navigate = useNavigate()
 
   useEffect(() => {
-    if (isAuthenticated) {
-      navigate('/worklist', { replace: true })
+    if (isAuthenticated && user?.role) {
+      navigate(getHomePath(user.role), { replace: true })
     }
-  }, [isAuthenticated, navigate])
+  }, [isAuthenticated, user?.role, navigate])
 
   async function handleLogin(username, password) {
     try {
-      await login(username, password)
-      navigate('/worklist', { replace: true })
+      const me = await login(username, password)
+      navigate(getHomePath(me?.role), { replace: true })
     } catch { }
   }
 
   return (
-    <div style={{
-      minHeight: '100vh',
-      position: 'relative',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-    }}>
-
+    <div className="login-page">
       {/* Background image full screen */}
       <img
         src="/benhvien.jpg"
-        alt=""
-        style={{
-          position: 'fixed',
-          top: 0, left: 0,
-          width: '100vw', height: '100vh',
-          objectFit: 'cover',
-          zIndex: 0,
-        }}
+        alt="Hospital background"
+        className="login-page__bg"
       />
 
       {/* Dark overlay */}
-      <div style={{
-        position: 'fixed',
-        top: 0, left: 0,
-        width: '100vw', height: '100vh',
-        background: 'rgba(10, 15, 26, 0.65)',
-        zIndex: 1,
-      }} />
+      <div className="login-page__overlay" />
 
       {/* Floating login card */}
-      <div style={{
-        position: 'relative',
-        zIndex: 2,
-        width: '100%',
-        maxWidth: 420,
-        background: 'rgba(17, 24, 39, 0.85)',
-        backdropFilter: 'blur(20px)',
-        WebkitBackdropFilter: 'blur(20px)',
-        borderRadius: 20,
-        border: '1px solid rgba(255,255,255,0.08)',
-        boxShadow: '0 25px 60px rgba(0,0,0,0.5)',
-        padding: '40px 36px',
-      }}>
-
+      <div className="login-card">
         {/* Logo + Title */}
-        <div style={{ textAlign: 'center' }}>
+        <div className="login-card__logo-wrap">
           <img
             src="/logo.svg"
             alt="PACS++"
-            width={270}
-            height={270}
-            style={{ objectFit: 'contain', filter: 'brightness(1.1)' }}
+            className="login-card__logo"
           />
         </div>
 
@@ -87,20 +54,11 @@ export default function LoginPage() {
           loading={loading}
           error={error}
         />
-
       </div>
 
       {/* Bottom version */}
-      <p style={{
-        position: 'fixed',
-        bottom: 16,
-        left: '50%',
-        transform: 'translateX(-50%)',
-        fontSize: 11,
-        color: 'rgba(255,255,255,0.25)',
-        zIndex: 2,
-      }}>
-        v2.0 — PACS++ System Hospitals
+      <p className="login-page__version">
+        v2.0 PACS++ System Hospitals
       </p>
     </div>
   )

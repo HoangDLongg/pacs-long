@@ -5,6 +5,7 @@
 
 import { useLocation } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
+import AppIcon from '@/components/ui/AppIcon'
 
 /**
  * Map route → page title
@@ -12,10 +13,14 @@ import { useAuth } from '@/hooks/useAuth'
 const PAGE_TITLES = {
   '/worklist': 'Worklist',
   '/viewer': 'DICOM Viewer',
-  '/report': 'Bao cao chan doan',
-  '/search': 'Tim kiem',
-  '/my-studies': 'Ca cua toi',
-  '/admin': 'Quan tri he thong',
+  '/report': 'Báo cáo chẩn đoán',
+  '/search': 'Tìm kiếm thông minh',
+  '/my-studies': 'Ca của tôi',
+  '/admin': 'Quản trị hệ thống',
+  '/help': 'Hướng dẫn',
+  '/change-password': 'Đổi mật khẩu',
+  '/chat': 'AI Chat',
+  '/compare': 'So sánh ca',
 }
 
 function getPageTitle(pathname) {
@@ -28,7 +33,7 @@ function getPageTitle(pathname) {
   return 'PACS++'
 }
 
-export default function Topbar() {
+export default function Topbar({ onMenuToggle }) {
   const { user } = useAuth()
   const location = useLocation()
 
@@ -39,11 +44,23 @@ export default function Topbar() {
     <header className="topbar">
 
       <div className="topbar__left">
+        <button
+          type="button"
+          className="topbar__menu-btn"
+          onClick={onMenuToggle}
+          aria-label="Mở menu điều hướng"
+        >
+          <AppIcon name="menu" size={20} />
+        </button>
         <span className="topbar__breadcrumb">PACS++ /</span>
         <h1 className="topbar__page-title">{pageTitle}</h1>
       </div>
 
       <div className="topbar__right">
+        <span className="topbar__user-chip">
+          <AppIcon name="user" size={16} />
+          <span className="topbar__user-name">{user?.full_name || user?.username}</span>
+        </span>
         <span className={`role-badge role-badge--${role}`}>
           {role}
         </span>

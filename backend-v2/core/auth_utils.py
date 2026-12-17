@@ -38,6 +38,7 @@ class AuthUtils:
             "sub": str(user.id),
             "username": user.username,
             "role": user.role,
+            "linked_patient_id": user.linked_patient_id,
             "exp": expire,
             "type": "access",
         }

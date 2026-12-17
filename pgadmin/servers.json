@@ -1,0 +1,14 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "PACS PostgreSQL",
+      "Group": "PACS",
+      "Host": "postgres",
+      "Port": 5432,
+      "MaintenanceDB": "pacs_db",
+      "Username": "pacs_user",
+      "PassFile": "/var/lib/pgadmin/pgpass",
+      "SSLMode": "prefer"
+    }
+  }
+}

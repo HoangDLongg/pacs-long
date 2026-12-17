@@ -1,50 +1,31 @@
+# Environment & secrets
+.env
+*.env
+!.env.example
+*.env.local-backup
+*.env.bak
+*.pem
+*.key
+
 # Python
 __pycache__/
-*.pyc
-*.pyo
+*.py[cod]
 venv/
-.env
+venv_old_broken/
+.venv/
 .pytest_cache/
 
-# Node.js
+# Node / Frontend build
 node_modules/
-dist/
-.vite/
+frontend-react/dist/
 
-# Dataset (quá lớn — 9GB)
-dataset/
-
-# Docker volumes
-postgres_data/
-orthanc_data/
-
-# IDE
+# Large local datasets & runtime artifacts
+dicom/
+knowledge/
+logs/
+backend-v2/logs/
+backend-v2/pdf_export/
+run-*.cmd
+AI-Hoang Duc Long.pdf
 .vscode/
 .idea/
-*.swp
-*.swo
-
-# OS
-.DS_Store
-Thumbs.db
-desktop.ini
-
-# Logs — KHÔNG commit audit log (có thể chứa PII)
-*.log
-logs/
-
-# Specify
-.specify/
-
-# Backups (Task 3.9)
-backups/
-
-# Model weights (Task 1.G/1.H)
-embedding_finetuning/models/
-*.onnx
-*.bin
-*.safetensors
-
-# Security (Task 3.2) — KHÔNG commit secrets
-# .env đã gitignore ở trên
-# Không bao giờ commit JWT_SECRET, DB_PASS, API keys

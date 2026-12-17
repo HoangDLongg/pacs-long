@@ -133,6 +133,7 @@ export function useAuth() {
 
       setToken(jwt)
       setUser(userInfo)
+      return userInfo
     } catch (err) {
       setError(err.message)
       throw err

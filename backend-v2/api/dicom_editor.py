@@ -4,8 +4,10 @@ import pydicom
 from io import BytesIO
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
 from pydantic import BaseModel
+from core.auth_utils import AuthUtils
+from models.user import User
 
 router = APIRouter(prefix="/api/editor", tags=["DICOM Editor"])
 
@@ -13,7 +15,7 @@ DICOM_DIR = r"E:\HoangDucLong_javisai\pacs_rag_system\dataset\dicom"
 
 
 @router.get("/scan")
-def scan_patients():
+def scan_patients(current_user: User = Depends(AuthUtils.require_roles("admin"))):
     """Quét folder DICOM → trả danh sách bệnh nhân (unique)"""
     patients = {}
 
@@ -58,7 +60,7 @@ class EditRequest(BaseModel):
 
 
 @router.post("/edit")
-def edit_patient_name(body: EditRequest):
+def edit_patient_name(body: EditRequest, current_user: User = Depends(AuthUtils.require_roles("admin"))):
     """Sửa tên bệnh nhân trong tất cả file DICOM có cùng PatientID"""
     count = 0
     errors = 0
@@ -98,7 +100,7 @@ class BulkEditRequest(BaseModel):
 
 
 @router.post("/edit-bulk")
-def edit_bulk(body: BulkEditRequest):
+def edit_bulk(body: BulkEditRequest, current_user: User = Depends(AuthUtils.require_roles("admin"))):
     """Sửa tên nhiều bệnh nhân cùng lúc"""
     name_map = {e["patient_id"]: e["new_name"] for e in body.edits}
     counts = {pid: 0 for pid in name_map}

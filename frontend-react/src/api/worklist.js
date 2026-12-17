@@ -33,6 +33,7 @@ export async function getWorklist(filters = {}) {
   if (filters.modality) params.set('modality', filters.modality)
   if (filters.status)   params.set('status', filters.status)
 
+  params.set('page_size', '200')
   const qs = params.toString()
   const url = `${BASE_URL}/worklist${qs ? '?' + qs : ''}`
 
@@ -72,6 +73,25 @@ export async function getStats() {
  */
 export async function getStudyDetail(studyId) {
   const response = await fetch(`${BASE_URL}/worklist/${studyId}`, {
+    headers: authHeaders(),
+  })
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}))
+    throw new Error(parseError(data))
+  }
+
+  return response.json()
+}
+
+/**
+ * DELETE /api/worklist/{id} — Xóa ca chụp + báo cáo + AI + embeddings
+ * @param {number} studyId
+ * @returns {object} deletion result
+ */
+export async function deleteStudy(studyId) {
+  const response = await fetch(`${BASE_URL}/worklist/${studyId}`, {
+    method: 'DELETE',
     headers: authHeaders(),
   })
 

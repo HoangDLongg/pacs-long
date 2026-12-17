@@ -26,17 +26,30 @@ REFRESH_TOKEN_EXPIRE_DAYS = int(os.getenv("REFRESH_TOKEN_EXPIRE_DAYS", "7"))
 
 # OLLAMA
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://localhost:11434")
-OLLAMA_SUMMARIZE_MODEL = os.getenv("OLLAMA_SUMMARIZE_MODEL", "gemma4:e4b")
-OLLAMA_TIMEOUT = int(os.getenv("OLLAMA_TIMEOUT", "60"))
+OLLAMA_SUMMARIZE_MODEL = os.getenv("OLLAMA_SUMMARIZE_MODEL", "qwen2.5-coder:7b")
+OLLAMA_TIMEOUT = int(os.getenv("OLLAMA_TIMEOUT", "120"))
+
+# GROQ — fallback LLM #1
+GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
+GROQ_MODEL = os.getenv("GROQ_MODEL", "qwen/qwen3-32b")
+
+# GEMINI — fallback LLM #2
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 
 # NL2SQL — deprecated in v2 (security: LLM không sinh SQL trên DB y tế)
 NL2SQL_ENABLED = os.getenv("NL2SQL_ENABLED", "false").lower() == "true"
 
-# Embedding model (Task 1.H: configurable for A/B fine-tuned vs vanilla)
+# Embedding model — intfloat/multilingual-e5-large (bản gốc)
+# Benchmark: nDCG@10=0.904, MRR=0.944 trên 75 báo cáo y khoa tiếng Việt
+# Nếu có fine-tuned model, set EMBEDDING_MODEL trong .env
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "intfloat/multilingual-e5-large")
 
-# Reranker (Task 2.7)
+# Reranker (Task 2.7 + Cải tiến 5)
+# Lightweight model (MiniLM-L-6): ~80MB, CPU <300ms → enabled by default
+# RERANK_MODEL=lightweight|full (default: lightweight)
 RERANK_ENABLED = os.getenv("RERANK_ENABLED", "true").lower() == "true"
+RERANK_MODEL = os.getenv("RERANK_MODEL", "lightweight")
 
 # App settings
 APP_ENV = os.getenv("APP_ENV", "development")

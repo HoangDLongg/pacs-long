@@ -8,13 +8,14 @@
 import { useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { searchKeyword, askQuestion } from '@/api/search'
+import AppIcon from '@/components/ui/AppIcon'
 import './search.css'
 
 const INTENT_LABELS = {
-  PATIENT_LOOKUP: { icon: '', label: 'Tìm bệnh nhân', color: 'hsl(140, 60%, 55%)' },
-  STRUCTURED: { icon: '', label: 'Truy vấn SQL', color: 'var(--color-primary)' },
-  SEMANTIC: { icon: '', label: 'Tìm kiếm ngữ nghĩa', color: 'hsl(280, 70%, 60%)' },
-  HYBRID: { icon: '', label: 'Hybrid (SQL + RAG)', color: 'hsl(45, 90%, 55%)' },
+  PATIENT_LOOKUP: { icon: 'studies', label: 'Tìm bệnh nhân', color: 'hsl(140, 60%, 55%)' },
+  STRUCTURED: { icon: 'keyword', label: 'Truy vấn SQL', color: 'var(--color-primary)' },
+  SEMANTIC: { icon: 'rag', label: 'RAG', color: 'hsl(280, 70%, 60%)' },
+  HYBRID: { icon: 'rag', label: 'Hybrid (SQL + RAG)', color: 'hsl(45, 90%, 55%)' },
 }
 
 export default function SearchPage() {
@@ -23,10 +24,13 @@ export default function SearchPage() {
   const [kwResults, setKwResults] = useState([])   // keyword results (exact match)
   const [ragResults, setRagResults] = useState([])  // RAG/semantic results
   const [loading, setLoading] = useState(false)
+  const [loadingAsk, setLoadingAsk] = useState(false)
+  const [loadingSummary, setLoadingSummary] = useState(false)
   const [error, setError] = useState(null)
   const [searched, setSearched] = useState(false)
   const [compareIds, setCompareIds] = useState([])
   const [askResult, setAskResult] = useState(null)
+  const [askError, setAskError] = useState(null)
   const [detectedMethod, setDetectedMethod] = useState(null)
 
   // Unified search — gọi ask (auto-route) + keyword (tên bệnh nhân) song song
@@ -35,47 +39,55 @@ export default function SearchPage() {
     if (!query.trim()) return
 
     setLoading(true)
+    setLoadingAsk(true)
     setError(null)
     setSearched(true)
     setCompareIds([])
     setAskResult(null)
+    setAskError(null)
     setDetectedMethod(null)
     setKwResults([])
     setRagResults([])
 
-    try {
-      // Gọi song song: ask (smart route) + keyword (bắt tên bệnh nhân)
-      const [askData, kwData] = await Promise.allSettled([
-        askQuestion(query),
-        searchKeyword(query),
-      ])
+    // Keyword — thường nhanh, hiện kết quả ngay
+    searchKeyword(query)
+      .then((kw) => {
+        setKwResults(kw?.results || [])
+        setLoading(false)
+      })
+      .catch((err) => {
+        setError(err.message)
+        setLoading(false)
+      })
 
-      // Process ask result
-      const ask = askData.status === 'fulfilled' ? askData.value : null
-      const kw = kwData.status === 'fulfilled' ? kwData.value : null
-
-      if (ask) {
+    // Ask nhanh — hybrid only, không Ollama (~2–10s sau khi model đã warm)
+    askQuestion(query, { summarize: false, timeoutMs: 60000 })
+      .then((ask) => {
         setAskResult(ask)
         setDetectedMethod(ask.intent)
-      }
-
-      // Keyword results (exact name / text match)
-      const kwList = kw?.results || []
-      setKwResults(kwList)
-
-      // RAG results (semantic) — deduplicate với keyword results
-      const ragList = ask?.rag_results || []
-      const kwIds = new Set(kwList.map(r => r.report_id))
-      const uniqueRag = ragList.filter(r => !kwIds.has(r.report_id))
-      setRagResults(uniqueRag)
-    } catch (err) {
-      setError(err.message)
-      setKwResults([])
-      setRagResults([])
-    } finally {
-      setLoading(false)
-    }
+        // Hiển thị đủ top_k báo cáo hybrid (tối đa 10) — không lọc trùng keyword
+        setRagResults(ask?.rag_results || [])
+      })
+      .catch((err) => {
+        setAskError(err.message || 'Không thể tìm kiếm semantic (Ask API).')
+      })
+      .finally(() => setLoadingAsk(false))
   }, [query])
+
+  const handleAiSummary = useCallback(async () => {
+    if (!query.trim() || loadingSummary) return
+    setLoadingSummary(true)
+    setAskError(null)
+    try {
+      const ask = await askQuestion(query, { summarize: true })
+      setAskResult(ask)
+      setDetectedMethod(ask.intent)
+    } catch (err) {
+      setAskError(err.message || 'Tóm tắt AI thất bại.')
+    } finally {
+      setLoadingSummary(false)
+    }
+  }, [query, loadingSummary])
 
   // Toggle compare selection (max 2)
   function toggleCompare(studyId) {
@@ -93,13 +105,6 @@ export default function SearchPage() {
     }
   }
 
-  // Score bar color
-  function getScoreColor(score) {
-    if (score >= 0.85) return 'var(--color-success)'
-    if (score >= 0.70) return 'var(--color-warning)'
-    return 'var(--color-danger)'
-  }
-
   // Format date
   function formatDate(dateStr) {
     if (!dateStr) return '—'
@@ -110,8 +115,33 @@ export default function SearchPage() {
     }
   }
 
+  function formatPct(value) {
+    if (value == null || Number.isNaN(value)) return '—'
+    return `${Math.round(value * 1000) / 10}%`
+  }
+
+  function getScoreColor(score) {
+    if (score >= 0.85) return 'var(--color-success)'
+    if (score >= 0.70) return 'var(--color-warning)'
+    return 'var(--color-danger)'
+  }
+
   const intentInfo = INTENT_LABELS[detectedMethod]
-  const totalResults = kwResults.length + ragResults.length + (askResult?.data?.length || 0)
+  const hasAskTable = (askResult?.data?.length ?? 0) > 0
+  const hasAskAnswer = Boolean(askResult?.answer?.trim())
+  const showAskPanel = askResult && (hasAskTable || hasAskAnswer)
+
+  function askPanelTitle() {
+    if (!askResult) return 'RAG'
+    if (askResult.refused) return 'RAG — từ chối'
+    if (askResult.intent === 'STRUCTURED') return 'Kết quả thống kê'
+    if (askResult.intent === 'PATIENT_LOOKUP') return 'Tìm bệnh nhân'
+    if (askResult.rag_pipeline === 'retrieve_augment_generate') {
+      return 'RAG — Retrieve + Generate (Ollama)'
+    }
+    if (askResult.fast_search) return 'RAG — Retrieve (hybrid search)'
+    return 'RAG — tóm tắt báo cáo'
+  }
 
   // Render a result card
   function renderCard(r, idx, globalIdx) {
@@ -153,7 +183,8 @@ export default function SearchPage() {
               </span>
               {r.dense_score !== undefined && (
                 <span className="search-card__score-detail">
-                  (dense: {Math.round(r.dense_score * 100)}% · sparse: {Math.round((r.sparse_score || 0) * 100)}%)
+                  (cosine: {formatPct(r.dense_score)}
+                  · BM25: {formatPct(r.sparse_score || 0)})
                 </span>
               )}
             </div>
@@ -177,25 +208,28 @@ export default function SearchPage() {
         {/* Actions */}
         <div className="search-card__actions">
           <button
-            className="btn btn--outline btn--sm"
+            className="btn btn--outline btn--sm btn--icon"
             onClick={() => navigate(`/viewer/${r.study_id}`)}
             title="Xem DICOM"
           >
+            <AppIcon name="view" size={14} />
             Xem
           </button>
           <button
-            className="btn btn--outline btn--sm"
+            className="btn btn--outline btn--sm btn--icon"
             onClick={() => navigate(`/report/${r.study_id}`)}
             title="Xem báo cáo"
           >
+            <AppIcon name="report" size={14} />
             Báo cáo
           </button>
           <button
-            className={`btn btn--sm ${compareIds.includes(r.study_id) ? 'btn--primary' : 'btn--ghost'}`}
+            className={`btn btn--sm btn--icon ${compareIds.includes(r.study_id) ? 'btn--primary' : 'btn--ghost'}`}
             onClick={() => toggleCompare(r.study_id)}
             title="Chọn để so sánh"
           >
-            {compareIds.includes(r.study_id) ? '✓ Đã chọn' : ' So sánh'}
+            <AppIcon name="compare" size={14} />
+            {compareIds.includes(r.study_id) ? 'Đã chọn' : 'So sánh'}
           </button>
         </div>
       </div>
@@ -208,7 +242,7 @@ export default function SearchPage() {
       <div className="page-header">
         <h2 className="page-header__title">Tìm kiếm thông minh</h2>
         <p className="page-header__subtitle">
-          Nhập bất kỳ nội dung gì — tên bệnh nhân, triệu chứng, câu hỏi thống kê — hệ thống tự nhận diện
+          Tên bệnh nhân, mô tả bệnh lý (viêm phổi, u gan…) — hybrid search + tóm tắt AI
         </p>
       </div>
 
@@ -216,12 +250,14 @@ export default function SearchPage() {
       <form className="search-form" onSubmit={handleSearch}>
         <div className="search-input-group">
           <div className="search-input-wrapper">
-            <span className="search-input-icon"></span>
+            <span className="search-input-icon">
+              <AppIcon name="search" size={20} />
+            </span>
             <input
               id="search-query-input"
               type="text"
               className="search-input search-input--unified"
-              placeholder='VD: "Nguyễn Văn A", "tổn thương phổi dạng nốt", "bao nhiêu ca CT hôm nay?"'
+              placeholder='VD: "viêm phổi", "u gan", "Nguyễn Văn A", "sỏi thận"'
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               autoFocus
@@ -232,16 +268,27 @@ export default function SearchPage() {
             className="btn btn--primary search-btn"
             disabled={loading || !query.trim()}
           >
-            {loading ? 'Đang xử lý...' : 'Tìm kiếm'}
+            {loading ? (
+              <>
+                <AppIcon name="loading" size={16} className="app-icon--spin" />
+                Đang xử lý...
+              </>
+            ) : (
+              <>
+                <AppIcon name="search" size={16} />
+                Tìm kiếm
+              </>
+            )}
           </button>
         </div>
 
         {/* Hint chips */}
         <div className="search-hints">
-          <span className="search-hint" onClick={() => setQuery('bao nhiêu ca CT hôm nay?')}>Thống kê</span>
-          <span className="search-hint" onClick={() => setQuery('tổn thương phổi dạng nốt')}>Nội dung y khoa</span>
-          <span className="search-hint" onClick={() => setQuery('ca nào chưa đọc?')}>Tra cứu trạng thái</span>
-          <span className="search-hint" onClick={() => setQuery('thống kê theo modality')}>Phân tích</span>
+          <span className="search-hint" onClick={() => setQuery('viêm phổi')}>Viêm phổi</span>
+          <span className="search-hint" onClick={() => setQuery('u gan')}>U gan</span>
+          <span className="search-hint" onClick={() => setQuery('sỏi thận')}>Sỏi thận</span>
+          <span className="search-hint" onClick={() => setQuery('tổn thương phổi dạng nốt')}>Nốt phổi</span>
+          <span className="search-hint" onClick={() => setQuery('vôi hóa động mạch chủ')}>Vôi hóa ĐMC</span>
         </div>
       </form>
 
@@ -250,11 +297,12 @@ export default function SearchPage() {
         <div className="search-compare-bar">
           <span>Đã chọn {compareIds.length}/2 để so sánh</span>
           <button
-            className="btn btn--primary"
+            className="btn btn--primary btn--icon"
             onClick={goCompare}
             disabled={compareIds.length !== 2}
           >
-            So sánh side-by-side →
+            <AppIcon name="compare" size={16} />
+            So sánh side-by-side
           </button>
           <button
             className="btn btn--ghost"
@@ -267,24 +315,70 @@ export default function SearchPage() {
 
       {/* Error */}
       {error && (
-        <div className="alert alert--error">{error}</div>
+        <div className="alert alert--error alert--icon">
+          <AppIcon name="alert" size={18} />
+          {error}
+        </div>
+      )}
+      {askError && (
+        <div className="alert alert--warning alert--icon">
+          <AppIcon name="alert" size={18} />
+          {askError} (vẫn có thể xem kết quả khớp từ khóa bên dưới)
+        </div>
       )}
 
-      {/* NL2SQL Answer Panel — hiện khi có data từ SQL */}
-      {askResult && askResult.data?.length > 0 && (
+      {/* AI answer — semantic / refusal / patient lookup */}
+      {showAskPanel && (
         <div className="ask-panel">
           <div className="ask-panel__header">
-            <span className="ask-panel__intent">
-              {askResult.intent === 'STRUCTURED' ? 'Kết quả thống kê' :
-                askResult.intent === 'HYBRID' ? 'Kết quả phân tích' :
-                  'Tìm kiếm ngữ nghĩa'}
-            </span>
+            <span className="ask-panel__intent">{askPanelTitle()}</span>
+            {intentInfo && (
+              <span className="ask-panel__source" style={{ color: intentInfo.color }}>
+                {intentInfo.label}
+                {askResult.confidence != null && ` · ${Math.round(askResult.confidence * 100)}%`}
+              </span>
+            )}
+            {askResult.fast_search && (
+              <button
+                type="button"
+                className="btn btn--outline btn--sm"
+                disabled={loadingSummary}
+                onClick={handleAiSummary}
+              >
+                {loadingSummary ? (
+                  <>
+                    <AppIcon name="loading" size={14} className="app-icon--spin" />
+                    Đang tóm tắt...
+                  </>
+                ) : (
+                  <>
+                    <AppIcon name="rag" size={14} />
+                    Tóm tắt 
+                  </>
+                )}
+              </button>
+            )}
           </div>
 
-          <div className="ask-panel__answer">{askResult.answer}</div>
+          {hasAskAnswer && (
+            <div className="ask-panel__answer">{askResult.answer}</div>
+          )}
 
-          {/* Data table */}
-          {askResult.data && askResult.data.length > 0 && (
+          {askResult.warning && (
+            <p className="ask-panel__warning">{askResult.warning}</p>
+          )}
+
+          {askResult.citations?.length > 0 && (
+            <ul className="ask-panel__citations">
+              {askResult.citations.map((c, i) => (
+                <li key={i}>
+                  #{c.report_id || c.id} — {c.snippet || c.text || 'Báo cáo liên quan'}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {hasAskTable && (
             <div className="ask-panel__table-wrap">
               <table className="ask-panel__table">
                 <thead>
@@ -309,10 +403,21 @@ export default function SearchPage() {
         </div>
       )}
 
-      {loading && (
+      {(loading || loadingAsk) && (
         <div className="search-loading">
           <div className="search-loading__spinner" />
-          <span>AI đang phân tích và tìm kiếm...</span>
+          <span>
+            {loading
+              ? 'Đang tìm khớp từ khóa...'
+              : 'Đang tìm kiếm hybrid (embedding + BM25)...'}
+          </span>
+        </div>
+      )}
+
+      {loadingSummary && (
+        <div className="search-loading">
+          <div className="search-loading__spinner" />
+          <span>Đang tóm tắt AI (~15–60s)...</span>
         </div>
       )}
 
@@ -322,7 +427,9 @@ export default function SearchPage() {
           {kwResults.length > 0 ? (
             <div className="search-section">
               <div className="search-section__header search-section__header--keyword">
-                <span className="search-section__icon"></span>
+                <span className="search-section__icon">
+                  <AppIcon name="keyword" size={20} />
+                </span>
                 <span className="search-section__title">
                   Khớp chính xác — {kwResults.length} kết quả
                 </span>
@@ -338,19 +445,25 @@ export default function SearchPage() {
             </div>
           )}
 
-          {/* ===== RAG RESULTS SECTION (semantic/AI) ===== */}
+          {/* ===== RAG RESULTS — báo cáo liên quan (hybrid, tối đa 10) ===== */}
           {ragResults.length > 0 && (
             <div className="search-section">
               <div className="search-section__header search-section__header--rag">
-                <span className="search-section__icon"></span>
-                <span className="search-section__title">
-                  AI gợi ý — {ragResults.length} kết quả tương tự
+                <span className="search-section__icon">
+                  <AppIcon name="rag" size={20} />
                 </span>
-                <span className="search-section__desc">Tìm kiếm ngữ nghĩa bằng AI</span>
+                <span className="search-section__title">
+                  Báo cáo liên quan — {ragResults.length} kết quả
+                </span>
+                <span className="search-section__desc">
+                  RAG — bước Retrieve (dense + BM25)
+                </span>
                 {intentInfo && (
                   <span className="search-detected-badge" style={{ borderColor: intentInfo.color, color: intentInfo.color }}>
-                    {intentInfo.icon} {intentInfo.label}
+                    <AppIcon name={intentInfo.icon} size={14} />
+                    {intentInfo.label}
                     {askResult?.confidence != null && ` (${Math.round(askResult.confidence * 100)}%)`}
+
                   </span>
                 )}
               </div>
@@ -361,9 +474,11 @@ export default function SearchPage() {
           )}
 
           {/* No results at all */}
-          {kwResults.length === 0 && ragResults.length === 0 && !askResult?.data?.length && (
+          {kwResults.length === 0 && ragResults.length === 0 && !showAskPanel && (
             <div className="search-empty">
-              <div className="search-empty__icon"></div>
+              <div className="search-empty__icon">
+                <AppIcon name="search" size={48} />
+              </div>
               <p>Không tìm thấy kết quả nào cho "<strong>{query}</strong>"</p>
               <p className="search-empty__hint">Thử tìm kiếm bằng từ khóa khác hoặc mô tả triệu chứng</p>
             </div>
