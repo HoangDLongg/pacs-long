@@ -11,7 +11,10 @@ from models.user import User
 
 router = APIRouter(prefix="/api/editor", tags=["DICOM Editor"])
 
-DICOM_DIR = r"E:\HoangDucLong_javisai\pacs_rag_system\dataset\dicom"
+DICOM_DIR = os.getenv(
+    "DICOM_DIR",
+    os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "dicom")),
+)
 
 
 @router.get("/scan")

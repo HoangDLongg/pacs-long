@@ -30,18 +30,6 @@ function formatDate(dateStr) {
   }
 }
 
-function formatTime(dateStr) {
-  if (!dateStr) return "";
-  try {
-    return new Date(dateStr).toLocaleTimeString("vi-VN", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  } catch {
-    return "";
-  }
-}
-
 function renderMarkdown(text) {
   if (!text) return "";
   // Escape HTML to prevent XSS
