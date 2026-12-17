@@ -20,14 +20,14 @@ export default defineConfig({
     allowedHosts: true,   // cho phép truy cập qua tunnel (Cloudflare / ngrok)
     proxy: {
       '/api': {
-        target: 'http://localhost:8000',
+        target: 'http://127.0.0.1:8000',
         changeOrigin: true,
         timeout: 600000,
         proxyTimeout: 600000,
       },
       // Chatbot RAG service (port 8001) — cùng origin để dùng được qua tunnel
       '/rag': {
-        target: 'http://localhost:8001',
+        target: 'http://127.0.0.1:8001',
         changeOrigin: true,
         rewrite: (p) => p.replace(/^\/rag/, ''),
         timeout: 600000,

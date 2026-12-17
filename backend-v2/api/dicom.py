@@ -3,6 +3,12 @@ import os
 import sys
 import logging
 import requests
+from requests.adapters import HTTPAdapter
+
+_orthanc_session = requests.Session()
+_orthanc_adapter = HTTPAdapter(pool_connections=32, pool_maxsize=32)
+_orthanc_session.mount("http://", _orthanc_adapter)
+_orthanc_session.mount("https://", _orthanc_adapter)
 
 from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Request
 from fastapi.responses import StreamingResponse
@@ -329,9 +335,9 @@ def get_wado(
             cur.close()
             release_connection(conn)
 
-    # 4. Stream DICOM từ Orthanc — TRUE streaming (không buffer toàn bộ file)
+    # 4. Stream DICOM từ Orthanc — TRUE streaming với keep-alive pool
     try:
-        orthanc_response = requests.get(
+        orthanc_response = _orthanc_session.get(
             f"{ORTHANC_URL}/instances/{objectId}/file",
             stream=True,   # ← Stream chunks, không load hết vào RAM
             timeout=60,
@@ -339,7 +345,10 @@ def get_wado(
         orthanc_response.raise_for_status()
 
         content_length = orthanc_response.headers.get("Content-Length")
-        headers = {"Content-Disposition": f"inline; filename={objectId}.dcm"}
+        headers = {
+            "Content-Disposition": f"inline; filename={objectId}.dcm",
+            "Cache-Control": "private, max-age=86400",
+        }
         if content_length:
             headers["Content-Length"] = content_length
 
