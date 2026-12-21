@@ -8,6 +8,16 @@ $logDir = Join-Path $root 'logs'
 New-Item -ItemType Directory -Force $logDir | Out-Null
 $env:Path = "C:\Program Files\Docker\Docker\resources\bin;C:\Program Files\nodejs;C:\Program Files\Python312;" + $env:Path
 
+# 0. Tu dong nhan dien ban Windows Gaming (No Hyper-V): khong bat Docker/PACS, tat Cloudflared
+$hypervisorOn = (Get-CimInstance Win32_ComputerSystem).HypervisorPresent
+if (-not $hypervisorOn) {
+    Write-Host "[GAMING MODE] Hyper-V dang tat (Windows 10 - Gaming). Bo qua khoi dong PACS/Docker." -ForegroundColor Yellow
+    if (Get-Service Cloudflared -ErrorAction SilentlyContinue) {
+        Stop-Service Cloudflared -Force -ErrorAction SilentlyContinue
+    }
+    exit 0
+}
+
 function Test-PortListening([int]$Port) {
     return [bool](Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue)
 }
@@ -22,7 +32,7 @@ function Start-DetachedHidden([string]$CommandLine, [string]$WorkingDir) {
     return $res.ProcessId
 }
 
-# 1. Cloudflare Tunnel Windows Service (pacs.noaceee.online)
+# 1. Cloudflare Tunnel Windows Service (pacs.noace.dev)
 if (Get-Service Cloudflared -ErrorAction SilentlyContinue) {
     Start-Service Cloudflared -ErrorAction SilentlyContinue
     Write-Host "[OK] Cloudflared tunnel service running" -ForegroundColor Green
@@ -83,7 +93,7 @@ if (-not (Test-PortListening 4173)) {
 }
 
 Write-Host ""
-Write-Host "Public Web : https://pacs.noaceee.online" -ForegroundColor Green
+Write-Host "Public Web : https://pacs.noace.dev" -ForegroundColor Green
 Write-Host "Local Web  : http://127.0.0.1:4173" -ForegroundColor Green
 Write-Host "Backend    : http://localhost:8000/docs" -ForegroundColor Green
 Write-Host "Chatbot    : http://localhost:8001/docs" -ForegroundColor Green

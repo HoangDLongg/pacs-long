@@ -1,6 +1,6 @@
 # PACS++ Mini: Medical Imaging Platform & Hybrid/Graph RAG Assistant
 
-**Live Demo:** [https://pacs.noaceee.online](https://pacs.noaceee.online)  
+**Live Demo:** [https://pacs.noace.dev](https://pacs.noace.dev)  
 **Source Repository:** [https://github.com/HoangDLongg/pacs-long](https://github.com/HoangDLongg/pacs-long)
 
 ---
@@ -23,7 +23,7 @@ The system is structured around two Python microservices, a single-page web clie
 | **PostgreSQL + pgvector** | `5432` | Relational clinical metadata (`patients`, `studies`, `diagnostic_reports`) and 1024-d vector embeddings |
 | **Orthanc PACS** | `8042` / `4242` | DICOM storage, WADO-URI / instance retrieval, and C-STORE receiver |
 
-All internal services are bound to `127.0.0.1` and exposed externally solely through a Cloudflare Tunnel (`pacs.noaceee.online`) with TLS termination.
+All internal services are bound to `127.0.0.1` and exposed externally solely through a Cloudflare Tunnel (`pacs.noace.dev`) with TLS termination.
 
 ---
 
@@ -48,7 +48,7 @@ All internal services are bound to `127.0.0.1` and exposed externally solely thr
 
 ## 3. Demo Access
 
-The live deployment at [https://pacs.noaceee.online](https://pacs.noaceee.online) provides 1-click demo login buttons directly on the sign-in screen using public clinical datasets (TCIA, ViX-Ray):
+The live deployment at [https://pacs.noace.dev](https://pacs.noace.dev) provides 1-click demo login buttons directly on the sign-in screen using public clinical datasets (TCIA, ViX-Ray):
 
 | Role | Username | Password | Capabilities |
 |---|---|---|---|
