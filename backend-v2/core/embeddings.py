@@ -259,8 +259,8 @@ def restore_diacritics(text: str) -> str:
 
     result = " ".join(words)
 
-    # Tier 3: RoBERTa fallback for unknown words (only if there are unknowns)
-    if unknown_indices:
+    # Tier 3: RoBERTa fallback (disabled by default on CPU to avoid ~1.1GB RAM & 60s+ stall)
+    if unknown_indices and os.getenv("ENABLE_ROBERTA_DIACRITICS", "false").lower() == "true":
         unknown_text = " ".join(words[i] for i in unknown_indices)
         logger.info(f"[Diacritics] {len(unknown_indices)} unknown words, "
                      f"trying RoBERTa: '{unknown_text}'")

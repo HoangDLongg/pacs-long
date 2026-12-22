@@ -46,14 +46,30 @@ def get_db():
                 except Exception as e:
                     log.error(f"DB pool creation failed: {e}")
                     raise
-    try:
-        conn = _db_pool.getconn()
-    except PoolError:
-        with _pool_lock:
-            _reclaim_leaked()
-        conn = _db_pool.getconn()
-    _borrowed[id(conn)] = (conn, time.time())
-    return conn
+    for _ in range(3):
+        try:
+            conn = _db_pool.getconn()
+        except PoolError:
+            with _pool_lock:
+                _reclaim_leaked()
+            conn = _db_pool.getconn()
+        if conn.closed:
+            try:
+                _db_pool.putconn(conn, close=True)
+            except Exception:
+                pass
+            continue
+        try:
+            with conn.cursor() as cur:
+                cur.execute("SELECT 1")
+            _borrowed[id(conn)] = (conn, time.time())
+            return conn
+        except Exception:
+            try:
+                _db_pool.putconn(conn, close=True)
+            except Exception:
+                pass
+    raise RuntimeError("Unable to acquire healthy PostgreSQL connection")
 
 
 def release_db(conn):
@@ -61,9 +77,17 @@ def release_db(conn):
     if _db_pool and conn:
         _borrowed.pop(id(conn), None)
         try:
-            _db_pool.putconn(conn)
+            if conn.closed:
+                _db_pool.putconn(conn, close=True)
+            else:
+                if getattr(conn, "info", None) and conn.info.transaction_status != 0:
+                    conn.rollback()
+                _db_pool.putconn(conn)
         except Exception:
-            pass
+            try:
+                _db_pool.putconn(conn, close=True)
+            except Exception:
+                pass
 
 def init_db():
     try:

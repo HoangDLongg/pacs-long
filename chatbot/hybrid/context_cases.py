@@ -38,23 +38,30 @@ def append_ai_analysis_context(context_parts: list, study_id: int) -> None:
         return
 
     ai_lines = []
-    for ai_item in ai_result.get('results', [])[:3]:
-        predictions = ai_item.get('predictions', {})
-        if predictions:
-            for disease, confidence in list(predictions.items())[:5]:
-                if confidence > 0.3:
-                    ai_lines.append(f"    - {disease}: {confidence:.1%}")
+    seen = set()
+    for ai_item in ai_result.get('results', [])[:2]:
         findings = ai_item.get('findings', [])
-        if findings:
-            for finding in findings[:3]:
-                if isinstance(finding, dict):
-                    disease = finding.get('disease', 'N/A')
-                    confidence = finding.get('confidence', 0)
+        for finding in findings[:5]:
+            if isinstance(finding, dict):
+                disease = finding.get('disease', 'N/A')
+                confidence = float(finding.get('confidence', 0))
+                if disease not in seen:
+                    seen.add(disease)
                     ai_lines.append(f"    - {disease}: {confidence:.1%}")
-                elif isinstance(finding, str):
-                    ai_lines.append(f"    - {finding}")
+            elif isinstance(finding, str) and finding not in seen:
+                seen.add(finding)
+                ai_lines.append(f"    - {finding}")
+        predictions = ai_item.get('predictions', {})
+        if predictions and len(ai_lines) < 5:
+            top_preds = sorted(predictions.items(), key=lambda kv: float(kv[1]), reverse=True)
+            for disease, confidence in top_preds:
+                if len(ai_lines) >= 5:
+                    break
+                if float(confidence) > 0.3 and disease not in seen:
+                    seen.add(disease)
+                    ai_lines.append(f"    - {disease}: {float(confidence):.1%}")
     if ai_lines:
-        context_parts.append("  PHÂN TÍCH AI:")
+        context_parts.append("  PHÂN TÍCH AI (TorchXRayVision):")
         context_parts.extend(ai_lines)
 
 

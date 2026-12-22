@@ -8,6 +8,7 @@ log = logging.getLogger(__name__)
 
 def run_ai_analysis(study_id: int) -> Optional[Dict]:
     """Get AI analysis results for a specific study from database"""
+    conn = None
     try:
         conn = get_db()
         if not conn:
@@ -22,7 +23,6 @@ def run_ai_analysis(study_id: int) -> Optional[Dict]:
         """, (study_id,))
         row = cur.fetchone()
         cur.close()
-        release_db(conn)
         
         if row:
             return {
@@ -39,22 +39,25 @@ def run_ai_analysis(study_id: int) -> Optional[Dict]:
     except Exception as e:
         log.error(f"[AI] Error getting analysis: {e}")
         return None
+    finally:
+        if conn is not None:
+            release_db(conn)
 
 def search_patients(query: str) -> List[Dict]:
     """Search patients by name/ID and return their studies."""
+    words = re.findall(r'[A-Za-zÀ-ỹ]{2,}', query)
+    skip = {'tìm', 'bệnh', 'nhân', 'báo', 'cáo', 'thông', 'tin', 'của',
+            'cho', 'xem', 'kiếm', 'có', 'bị', 'ca', 'chụp', 'và', 'hay', 'hoặc',
+            'tiến', 'trình', 'lịch', 'sử', 'nguy', 'cơ', 'tương', 'tự', 'so', 'sánh',
+            'giải', 'thích', 'kết', 'luận', 'bất', 'thường', 'chưa', 'đọc'}
+    name_parts = [w for w in words if w.lower() not in skip]
+    if not name_parts:
+        return []
+
+    conn = None
     try:
         conn = get_db()
         cur = conn.cursor(cursor_factory=RealDictCursor)
-        
-        words = re.findall(r'[A-Za-zÀ-ỹ]{2,}', query)
-        skip = {'tìm', 'bệnh', 'nhân', 'báo', 'cáo', 'thông', 'tin', 'của',
-                'cho', 'xem', 'kiếm', 'có', 'bị', 'ca', 'chụp', 'và', 'hay', 'hoặc',
-                'tiến', 'trình', 'lịch', 'sử', 'nguy', 'cơ', 'tương', 'tự', 'so', 'sánh',
-                'giải', 'thích', 'kết', 'luận', 'bất', 'thường', 'chưa', 'đọc'}
-        name_parts = [w for w in words if w.lower() not in skip]
-        
-        if not name_parts:
-            return []
         
         patients = []
         full_name_query = ' '.join(name_parts)
@@ -110,15 +113,18 @@ def search_patients(query: str) -> List[Dict]:
             patient['studies'] = [dict(r) for r in cur.fetchall()]
         
         cur.close()
-        release_db(conn)
         log.info(f"[PatientSearch] '{query[:30]}' → {len(patients)} patients")
         return patients
     except Exception as e:
         log.error(f"Patient search error: {e}")
         return []
+    finally:
+        if conn is not None:
+            release_db(conn)
 
 def get_stats(query: str = '') -> Dict:
     stats = {}
+    conn = None
     try:
         conn = get_db()
         cur = conn.cursor(cursor_factory=RealDictCursor)
@@ -181,12 +187,15 @@ def get_stats(query: str = '') -> Dict:
         """)
         stats['by_month'] = {r['month']: r['c'] for r in cur.fetchall()}
         cur.close()
-        release_db(conn)
     except Exception as e:
         log.error(f"Stats error: {e}")
+    finally:
+        if conn is not None:
+            release_db(conn)
     return stats
 
 def get_recent_studies(limit: int = 10) -> List[Dict]:
+    conn = None
     try:
         conn = get_db()
         cur = conn.cursor(cursor_factory=RealDictCursor)
@@ -204,14 +213,17 @@ def get_recent_studies(limit: int = 10) -> List[Dict]:
         """, (limit,))
         results = [dict(r) for r in cur.fetchall()]
         cur.close()
-        release_db(conn)
         log.info(f"[Recent] → {len(results)} studies")
         return results
     except Exception as e:
         log.error(f"Recent studies error: {e}")
         return []
+    finally:
+        if conn is not None:
+            release_db(conn)
 
 def get_unread_studies(limit: int = 20) -> List[Dict]:
+    conn = None
     try:
         conn = get_db()
         cur = conn.cursor(cursor_factory=RealDictCursor)
@@ -229,14 +241,17 @@ def get_unread_studies(limit: int = 20) -> List[Dict]:
         """, (limit,))
         results = [dict(r) for r in cur.fetchall()]
         cur.close()
-        release_db(conn)
         log.info(f"[Unread] → {len(results)} studies")
         return results
     except Exception as e:
         log.error(f"Unread studies error: {e}")
         return []
+    finally:
+        if conn is not None:
+            release_db(conn)
 
 def get_studies_by_month(month: int, year: int = None, modality: str = None) -> List[Dict]:
+    conn = None
     try:
         conn = get_db()
         cur = conn.cursor(cursor_factory=RealDictCursor)
@@ -269,9 +284,11 @@ def get_studies_by_month(month: int, year: int = None, modality: str = None) -> 
         
         results = [dict(r) for r in cur.fetchall()]
         cur.close()
-        release_db(conn)
         log.info(f"[MonthSearch] tháng {month}/{year or '?'} {modality or ''} → {len(results)} studies")
         return results
     except Exception as e:
         log.error(f"Month search error: {e}")
         return []
+    finally:
+        if conn is not None:
+            release_db(conn)
