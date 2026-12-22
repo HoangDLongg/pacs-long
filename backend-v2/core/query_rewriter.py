@@ -351,3 +351,85 @@ def rewrite_query(query: str, history: List[Dict]) -> str:
 
     # 3. Fallback
     return query
+
+
+# ============================================================
+# Medical Synonym Query Expansion (Task 2.8 / Harness Step 2)
+# ============================================================
+
+_SYNONYMS_CACHE: Optional[Dict[str, List[str]]] = None
+
+
+def _load_medical_synonyms() -> Dict[str, List[str]]:
+    global _SYNONYMS_CACHE
+    if _SYNONYMS_CACHE is not None:
+        return _SYNONYMS_CACHE
+    import json
+    from pathlib import Path
+    path = Path(__file__).parent.parent / "config" / "medical_synonyms.json"
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            raw = json.load(f)
+        _SYNONYMS_CACHE = {
+            k.lower(): [s.lower() for s in v if isinstance(s, str)]
+            for k, v in raw.items()
+            if isinstance(v, list)
+        }
+    except Exception as e:
+        logger.warning("[QueryRewrite] Failed to load medical_synonyms.json: %s", e)
+        _SYNONYMS_CACHE = {}
+    return _SYNONYMS_CACHE
+
+
+def rewrite(query: str, use_llm: bool = False, max_variants: int = 3) -> List[str]:
+    """Expand a single query into synonym variants for multi-query RRF retrieval.
+
+    Loads `config/medical_synonyms.json`, matches longest clinical phrases first
+    (both canonical keys and reverse synonym lookup), and returns up to
+    `max_variants` distinct queries starting with the original query.
+    """
+    q = (query or "").strip()
+    if not q:
+        return []
+
+    synonyms = _load_medical_synonyms()
+    if not synonyms:
+        return [q]
+
+    q_lower = q.lower()
+    variants: List[str] = [q]
+    seen = {q_lower}
+
+    # Build lookup pairs sorted longest-phrase-first so specific terms
+    # ("sỏi đường tiết niệu", "tích tụ dịch khoang màng phổi") beat short words ("phổi").
+    match_pairs = []
+    for canonical, syns in synonyms.items():
+        if len(canonical) >= 4:
+            match_pairs.append((canonical, syns))
+        for s in syns:
+            if len(s) >= 5 and s not in synonyms:
+                match_pairs.append((s, [canonical] + [x for x in syns if x != s]))
+
+    match_pairs.sort(key=lambda item: len(item[0]), reverse=True)
+
+    for term, replacements in match_pairs:
+        if len(variants) >= max_variants:
+            break
+        if re.search(r'(?<!\w)' + re.escape(term) + r'(?!\w)', q_lower):
+            for rep in replacements:
+                if len(variants) >= max_variants:
+                    break
+                if rep == term or rep in q_lower:
+                    continue
+                new_q = re.sub(
+                    r'(?<!\w)' + re.escape(term) + r'(?!\w)',
+                    rep,
+                    q_lower,
+                    count=1,
+                ).strip()
+                if new_q and new_q not in seen:
+                    seen.add(new_q)
+                    variants.append(new_q)
+
+    return variants
+

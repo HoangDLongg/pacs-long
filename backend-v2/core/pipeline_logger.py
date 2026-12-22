@@ -190,12 +190,48 @@ def get_pipeline_stats() -> dict:
                 "created_at": row[4].isoformat() if row[4] else None,
             })
 
+        # Aggregate totals + RAG Harness telemetry (last 7 days)
+        total_cnt = 0
+        success_cnt = 0
+        error_cnt = 0
+        for statuses in by_action.values():
+            for st, cnt in statuses.items():
+                total_cnt += cnt
+                if st == "success":
+                    success_cnt += cnt
+                else:
+                    error_cnt += cnt
+
+        cursor.execute("""
+            SELECT
+                COUNT(*) AS rag_turns,
+                AVG(duration_ms)::int AS avg_total_ms,
+                AVG((details->'timings_ms'->>'retrieval_ms')::numeric)::int AS avg_retrieval_ms,
+                AVG((details->'timings_ms'->>'llm_ttft_ms')::numeric)::int AS avg_ttft_ms,
+                COUNT(*) FILTER (WHERE (details->>'refused')::boolean IS TRUE) AS refused_count
+            FROM rag_pipeline_logs
+            WHERE action IN ('rag_chat', 'rag_ask')
+              AND created_at >= NOW() - INTERVAL '7 days'
+        """)
+        hrow = cursor.fetchone()
+        harness_stats = {
+            "rag_turns": hrow[0] or 0,
+            "avg_total_ms": hrow[1] or 0,
+            "avg_retrieval_ms": hrow[2] or 0,
+            "avg_ttft_ms": hrow[3] or 0,
+            "refused_count": hrow[4] or 0,
+        }
+
         cursor.close()
         release_connection(conn)
 
         return {
+            "total": total_cnt,
+            "success": success_cnt,
+            "error": error_cnt,
             "by_action": by_action,
             "ocr_stats": ocr_stats,
+            "harness_stats": harness_stats,
             "recent_errors": errors,
         }
 

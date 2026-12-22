@@ -1,4 +1,5 @@
 import os
+import sys
 import json
 import logging
 import asyncio
@@ -7,7 +8,24 @@ import httpx
 from dotenv import load_dotenv
 load_dotenv()
 
+_REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
+from shared.harness import CircuitBreaker
+
 log = logging.getLogger(__name__)
+
+# Circuit Breaker: 3 consecutive failures trips model OPEN for 60s
+LLM_CIRCUIT_BREAKER = CircuitBreaker(
+    failure_threshold=int(os.getenv("LLM_CB_THRESHOLD", "3")),
+    cooldown_seconds=float(os.getenv("LLM_CB_COOLDOWN_S", "60")),
+)
+
+
+def get_circuit_status() -> dict:
+    """Expose live Circuit Breaker states for /health and telemetry."""
+    return LLM_CIRCUIT_BREAKER.snapshot()
 
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen2.5:3b")
@@ -255,8 +273,8 @@ async def ask_openrouter_stream(user_msg: str, model: str):
         log.info(f"[OpenRouter] Done {model}, {chunk_count} chunks")
 
 
-async def ask_llm_stream(question: str, context: str):
-    """Main LLM entry point - uses OpenRouter > Groq > Gemini > Ollama."""
+async def ask_llm_stream(question: str, context: str, telemetry: dict | None = None):
+    """Main LLM entry point with Circuit Breaker: OpenRouter > Groq > Gemini > Ollama."""
     # Truncate context (keep compact for fast LLM prefill)
     if len(context) > 5000:
         cut = context[:5000].rfind('\n')
@@ -276,36 +294,68 @@ async def ask_llm_stream(question: str, context: str):
         pass
 
     user_msg = f"=== DỮ LIỆU PACS ===\n{context}\n===\n\nCâu hỏi: {q_for_llm}"
+    skipped_models = []
 
     if USE_OPENROUTER:
         for or_model in OPENROUTER_MODELS:
+            cb_key = f"openrouter:{or_model}"
+            if LLM_CIRCUIT_BREAKER.is_open(cb_key):
+                skipped_models.append(cb_key)
+                log.info(f"[CircuitBreaker] Skipping OPEN model {cb_key}")
+                continue
             try:
+                if telemetry is not None:
+                    telemetry["model"] = cb_key
+                    telemetry["cb_skipped"] = list(skipped_models)
                 async for chunk in ask_openrouter_stream(user_msg, or_model):
                     yield chunk
+                LLM_CIRCUIT_BREAKER.record_success(cb_key)
                 return
             except Exception as e:
+                LLM_CIRCUIT_BREAKER.record_failure(cb_key, str(e))
                 log.warning(f"[LLM] OpenRouter {or_model} failed: {str(e)[:180]}")
         log.error("[LLM] All OpenRouter models failed, trying fallback providers...")
     
     # Priority: Groq > Gemini > Ollama
     if USE_GROQ:
-        log.info(f"[LLM] Using Groq ({GROQ_MODEL})")
-        async for chunk in ask_groq_stream(user_msg):
-            yield chunk
-        return
+        cb_key = f"groq:{GROQ_MODEL}"
+        if LLM_CIRCUIT_BREAKER.is_open(cb_key):
+            skipped_models.append(cb_key)
+        else:
+            try:
+                log.info(f"[LLM] Using Groq ({GROQ_MODEL})")
+                if telemetry is not None:
+                    telemetry["model"] = cb_key
+                    telemetry["cb_skipped"] = list(skipped_models)
+                async for chunk in ask_groq_stream(user_msg):
+                    yield chunk
+                LLM_CIRCUIT_BREAKER.record_success(cb_key)
+                return
+            except Exception as e:
+                LLM_CIRCUIT_BREAKER.record_failure(cb_key, str(e))
+                log.warning(f"[LLM] Groq failed: {str(e)[:160]}")
     
     if USE_GEMINI:
         models = [GEMINI_MODEL] + [m for m in GEMINI_FALLBACK_MODELS if m != GEMINI_MODEL]
         last_err = None
         for model in models:
+            cb_key = f"gemini:{model}"
+            if LLM_CIRCUIT_BREAKER.is_open(cb_key):
+                skipped_models.append(cb_key)
+                continue
             for attempt in range(2):  # thu lai 1 lan tren cung model
                 log.info(f"[LLM] Trying Gemini ({model}), attempt {attempt + 1}...")
                 try:
+                    if telemetry is not None:
+                        telemetry["model"] = cb_key
+                        telemetry["cb_skipped"] = list(skipped_models)
                     async for chunk in ask_gemini_stream(question, context, model=model):
                         yield chunk
+                    LLM_CIRCUIT_BREAKER.record_success(cb_key)
                     return
                 except Exception as e:
                     last_err = e
+                    LLM_CIRCUIT_BREAKER.record_failure(cb_key, str(e))
                     msg = str(e)
                     transient = any(k in msg for k in ("503", "UNAVAILABLE", "429", "RESOURCE_EXHAUSTED", "overloaded"))
                     log.warning(f"[LLM] Gemini {model} failed: {msg[:160]}")
@@ -314,10 +364,16 @@ async def ask_llm_stream(question: str, context: str):
                     if attempt == 0:
                         await asyncio.sleep(1.5)
         log.error(f"[LLM] All Gemini models failed: {last_err}")
-        yield ("Xin lỗi, dịch vụ AI (Gemini) đang quá tải nên mình chưa trả lời được. "
-               "Bạn thử hỏi lại sau ít phút nhé.")
+        if telemetry is not None:
+            telemetry["model"] = "fallback_unavailable"
+            telemetry["cb_skipped"] = list(skipped_models)
+        yield ("Xin lỗi, dịch vụ AI đang quá tải nên hệ thống chưa thể trả lời lúc này. "
+               "Vui lòng thử lại sau ít phút.")
         return
     
     log.info(f"[LLM] Using Ollama ({OLLAMA_MODEL})")
+    if telemetry is not None:
+        telemetry["model"] = f"ollama:{OLLAMA_MODEL}"
+        telemetry["cb_skipped"] = list(skipped_models)
     async for chunk in ask_ollama_stream(question, context):
         yield chunk

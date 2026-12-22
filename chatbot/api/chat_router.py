@@ -1,4 +1,7 @@
+import os
+import sys
 import json
+import time
 import uuid
 import logging
 import re
@@ -9,6 +12,11 @@ from pydantic import BaseModel
 from typing import Optional
 from psycopg2.extras import RealDictCursor
 
+_REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
+from shared.harness import HarnessTrace
 from utils.database import get_db, release_db
 from hybrid.context_cases import build_context
 from hybrid.llm_stream import ask_llm_stream
@@ -124,6 +132,7 @@ async def delete_session(sid: str):
 @router.post("/sessions/{sid}/messages")
 async def send_message(sid: str, body: MessageRequest):
     async def generate():
+        trace = HarnessTrace(action="rag_chat", query=body.message)
         try:
             conn_u = None
             try:
@@ -138,11 +147,22 @@ async def send_message(sid: str, body: MessageRequest):
                 if conn_u is not None:
                     release_db(conn_u)
             
+            t_ret = time.perf_counter()
             context, patients_data, studies = build_context(body.message)
-            log.info(f"Query: {body.message[:50]} | Patients: {len(patients_data)} | Studies: {len(studies)}")
+            retrieval_ms = trace.mark_stage("retrieval_ms", t_ret)
+            trace.meta["session_id"] = sid
+            trace.meta["patients_count"] = len(patients_data)
+            trace.meta["studies_count"] = len(studies)
+            trace.meta["context_chars"] = len(context)
+            log.info(
+                f"[{trace.trace_id}] Query: {body.message[:50]} | Patients: {len(patients_data)} "
+                f"| Studies: {len(studies)} | retrieval={retrieval_ms}ms"
+            )
             
             metadata = {
                 'type': 'metadata',
+                'trace_id': trace.trace_id,
+                'retrieval_ms': retrieval_ms,
                 'studies': studies[:4],
                 'patients': [{
                     'patient_id': p['patient_id'],
@@ -158,7 +178,12 @@ async def send_message(sid: str, body: MessageRequest):
             full_parts = []
             in_think = False
             pending = ""
-            async for chunk in ask_llm_stream(body.message, context):
+            llm_telemetry = {}
+            t_llm = time.perf_counter()
+            first_chunk_seen = False
+            emitted_chunks = 0
+
+            async for chunk in ask_llm_stream(body.message, context, telemetry=llm_telemetry):
                 pending += chunk
                 while pending:
                     if in_think:
@@ -174,6 +199,10 @@ async def send_message(sid: str, body: MessageRequest):
                         if start_idx != -1:
                             emit = pending[:start_idx]
                             if emit:
+                                if not first_chunk_seen:
+                                    first_chunk_seen = True
+                                    trace.mark_stage("llm_ttft_ms", t_llm)
+                                emitted_chunks += 1
                                 full_parts.append(emit)
                                 yield f"data: {json.dumps({'type': 'chunk', 'content': emit})}\n\n"
                             pending = pending[start_idx + len("<think>"):]
@@ -187,20 +216,42 @@ async def send_message(sid: str, body: MessageRequest):
                             emit = pending[:-hold] if hold else pending
                             pending = pending[-hold:] if hold else ""
                             if emit:
+                                if not first_chunk_seen:
+                                    first_chunk_seen = True
+                                    trace.mark_stage("llm_ttft_ms", t_llm)
+                                emitted_chunks += 1
                                 full_parts.append(emit)
                                 yield f"data: {json.dumps({'type': 'chunk', 'content': emit})}\n\n"
                             break
 
             if pending and not in_think:
+                if not first_chunk_seen:
+                    first_chunk_seen = True
+                    trace.mark_stage("llm_ttft_ms", t_llm)
+                emitted_chunks += 1
                 full_parts.append(pending)
                 yield f"data: {json.dumps({'type': 'chunk', 'content': pending})}\n\n"
 
+            trace.mark_stage("llm_total_ms", t_llm)
             full = "".join(full_parts).strip()
 
+            t_val = time.perf_counter()
             from graph.answer_validator import validate_answer, format_validation_message
             validation = validate_answer(body.message, full, context)
+            trace.mark_stage("guardrail_ms", t_val)
             if not validation.is_valid or validation.issues:
-                log.warning(f"[Validation] {format_validation_message(validation)}")
+                log.warning(f"[{trace.trace_id}] [Validation] {format_validation_message(validation)}")
+
+            trace.meta.update({
+                "route": "chat_hybrid",
+                "model": llm_telemetry.get("model", "unknown"),
+                "cb_skipped": llm_telemetry.get("cb_skipped", []),
+                "chunks_emitted": emitted_chunks,
+                "answer_chars": len(full),
+                "validation_score": round(float(validation.score), 3),
+                "validation_valid": bool(validation.is_valid),
+                "validation_issues": validation.issues[:5],
+            })
 
             conn_a = None
             try:
@@ -208,6 +259,9 @@ async def send_message(sid: str, body: MessageRequest):
                 cur = conn_a.cursor()
                 cur.execute("INSERT INTO chatbot_messages (conversation_id, role, content, metadata) VALUES (%s, 'assistant', %s, %s)",
                             (sid, full, json.dumps({
+                                'trace_id': trace.trace_id,
+                                'timings_ms': trace.stages_ms,
+                                'model': trace.meta.get('model'),
                                 'studies': studies,
                                 'patients': patients_data,
                                 'validation_score': validation.score,
@@ -220,10 +274,15 @@ async def send_message(sid: str, body: MessageRequest):
                 if conn_a is not None:
                     release_db(conn_a)
 
-            yield f"data: {json.dumps({'type': 'done'})}\n\n"
+            trace.persist(get_db, release_db)
+
+            yield f"data: {json.dumps({'type': 'done', 'trace_id': trace.trace_id, 'timings_ms': trace.stages_ms, 'model': trace.meta.get('model'), 'validation_score': validation.score})}\n\n"
         except Exception as e:
-            log.error(f"Error: {e}")
-            yield f"data: {json.dumps({'type': 'error', 'message': str(e)})}\n\n"
+            trace.status = "failed"
+            trace.error_message = str(e)[:300]
+            trace.persist(get_db, release_db)
+            log.error(f"[{trace.trace_id}] Error: {e}")
+            yield f"data: {json.dumps({'type': 'error', 'message': str(e), 'trace_id': trace.trace_id})}\n\n"
 
     return StreamingResponse(
         generate(),

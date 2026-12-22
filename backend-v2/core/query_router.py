@@ -69,6 +69,7 @@ logger.info(f"[Router] Loaded vocab: {len(_VN_SURNAMES)} surnames, "
 _NAME_PREFIXES = re.compile(
     r'^(?:tìm|tim|search|tra cứu|tra cuu|xem|kiểm tra|kiem tra|'
     r'tìm kiếm|tim kiem|hồ sơ|ho so|mở|check|gọi|truy xuất|'
+    r'tên|ten|mã|ma|'
     r'cần tìm|tôi muốn tìm|tìm giúp|cho tôi xem|thông tin chi tiết|'
     r'thông tin|lấy|tra thông tin|tra thong tin|'
     r'gọi cho|gọi tới|liên hệ|lien he|'
@@ -97,6 +98,25 @@ _PATIENT_ID = re.compile(
     r'[A-Za-z]?\d{3,})',
     re.IGNORECASE
 )
+
+# Hyphenated alphanumeric patient codes (e.g. AP-95DK, PT-001, BN-2026)
+# Case-sensitive & requires >=1 digit so medical terms like X-ray / CT-scan never match
+_PATIENT_CODE_HYPHEN = re.compile(
+    r'(?:^|\s)(?!(?:COVID|SARS|MERS|HIV|HPV|HBV|HCV|H\dN\d)-)[A-Z]{2,4}-[A-Z0-9]*\d[A-Z0-9]{1,}\b'
+)
+
+# Non-name words right after "bệnh nhân / BN" (distinguish semantic disease queries from lookup)
+_NON_NAME_AFTER_BN = frozenset({
+    'nào', 'nao', 'bị', 'bi', 'có', 'co', 'nữ', 'nu', 'nam',
+    'chưa', 'chua', 'đã', 'da', 'đang', 'dang', 'cần', 'can',
+    'mắc', 'mac', 'không', 'khong', 'này', 'nay', 'đó', 'do',
+    'ấy', 'ay', 'tuổi', 'tuoi', 'nhi', 'trẻ', 'tre', 'già', 'gia',
+    'lớn', 'lon', 'mới', 'moi', 'cũ', 'cu', 'tại', 'tai', 'ở', 'o',
+    'trong', 'ngoài', 'ngoai', 'chụp', 'chup', 'khám', 'kham',
+    'nhập', 'nhap', 'xuất', 'xuat', 'được', 'duoc', 'tất', 'tat',
+    'các', 'cac', 'những', 'nhung', 'sống', 'song', 'chết', 'chet',
+    'ung', 'viêm', 'viem', 'gãy', 'gay', 'sỏi', 'soi', 'tràn', 'tran',
+})
 
 # VN name initials: L.T.H, P.V.D
 _NAME_INITIALS = re.compile(r'^(?:BN\s+|B/N\s+|B\.N\s+|bn\s+)?[A-Z]\.[A-Z](?:\.[A-Z])*$')
@@ -194,15 +214,33 @@ def extract_query_features(query: str) -> Dict[str, object]:
 
     # ── PATIENT_LOOKUP features ──────────────────────
     features["has_vn_name"] = _detect_vn_name(q)
-    features["has_patient_id"] = bool(_PATIENT_ID.search(q))
-    # BN prefix: chỉ count nếu có tên sau nó (không standalone "bệnh nhân")
+    features["has_patient_id"] = bool(_PATIENT_ID.search(q) or _PATIENT_CODE_HYPHEN.search(q))
+    features["has_name_initials"] = bool(_NAME_INITIALS.search(q.strip()))
+    # BN prefix: chỉ count nếu sau "bệnh nhân / BN" là tên/mã hợp lệ,
+    # loại trừ đại từ & mô tả bệnh ("nào", "bị", "có", "nữ", "nam", ...)
     bn_match = _BN_PREFIX.search(q)
     if bn_match:
         after_bn = q[bn_match.end():].strip()
-        features["has_bn_prefix"] = len(after_bn) > 0 and not after_bn[0].isdigit()
+        first_tok = (
+            re.sub(r'^[^\wÀ-ỹ]+|[^\wÀ-ỹ]+$', '', after_bn.split()[0]).lower()
+            if after_bn else ""
+        )
+        is_likely_name = (
+            features["has_vn_name"]
+            or features["has_patient_id"]
+            or features["has_name_initials"]
+            or (bool(after_bn) and after_bn[0].isupper())
+            or first_tok in _VN_SURNAMES
+            or first_tok in _VN_GIVEN_NAMES
+        )
+        features["has_bn_prefix"] = (
+            bool(after_bn)
+            and not after_bn[0].isdigit()
+            and first_tok not in _NON_NAME_AFTER_BN
+            and is_likely_name
+        )
     else:
         features["has_bn_prefix"] = False
-    features["has_name_initials"] = bool(_NAME_INITIALS.search(q.strip()))
 
     # ── Meta features ────────────────────────────────
     features["query_length"] = len(q)

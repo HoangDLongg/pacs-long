@@ -1,0 +1,25 @@
+{"id": "RAG001", "query": "tổn thương phổi dạng nốt", "relevant_report_ids": [], "tags": ["medical_vn", "anatomy_lung"]}
+{"id": "RAG002", "query": "viêm phổi", "relevant_report_ids": [], "tags": ["medical_vn", "pneumonia"]}
+{"id": "RAG003", "query": "tràn dịch màng phổi", "relevant_report_ids": [], "tags": ["medical_vn", "pleural_effusion"]}
+{"id": "RAG004", "query": "u gan", "relevant_report_ids": [], "tags": ["medical_vn", "liver_mass"]}
+{"id": "RAG005", "query": "nhồi máu não", "relevant_report_ids": [], "tags": ["medical_vn", "stroke"]}
+{"id": "RAG006", "query": "gãy xương đùi", "relevant_report_ids": [], "tags": ["medical_vn", "fracture"]}
+{"id": "RAG007", "query": "hẹp động mạch vành", "relevant_report_ids": [], "tags": ["medical_vn", "coronary"]}
+{"id": "RAG008", "query": "xuất huyết não", "relevant_report_ids": [], "tags": ["medical_vn", "hemorrhage"]}
+{"id": "RAG009", "query": "di căn xương", "relevant_report_ids": [], "tags": ["medical_vn", "bone_met"]}
+{"id": "RAG010", "query": "sỏi thận", "relevant_report_ids": [], "tags": ["medical_vn", "renal_calculus"]}
+{"id": "RAG011", "query": "xẹp phổi", "relevant_report_ids": [], "tags": ["medical_vn", "atelectasis"]}
+{"id": "RAG012", "query": "đau ngực", "relevant_report_ids": [], "tags": ["symptom", "chest"]}
+{"id": "RAG013", "query": "u tuyến tiền liệt", "relevant_report_ids": [], "tags": ["medical_vn", "prostate"]}
+{"id": "RAG014", "query": "nodule lung", "relevant_report_ids": [], "tags": ["medical_en", "lung"]}
+{"id": "RAG015", "query": "chest pneumonia", "relevant_report_ids": [], "tags": ["medical_en", "lung"]}
+{"id": "RAG016", "query": "hemorrhage brain", "relevant_report_ids": [], "tags": ["medical_en", "brain"]}
+{"id": "RAG017", "query": "lesion liver", "relevant_report_ids": [], "tags": ["medical_en", "liver"]}
+{"id": "RAG018", "query": "chẩn đoán xơ gan", "relevant_report_ids": [], "tags": ["medical_vn", "cirrhosis"]}
+{"id": "RAG019", "query": "ca tương tự viêm phổi", "relevant_report_ids": [], "tags": ["similar", "pneumonia"]}
+{"id": "RAG020", "query": "nốt phổi nghi ác tính", "relevant_report_ids": [], "tags": ["medical_vn", "malignant"]}
+{"id": "RAG021", "query": "tổn thương gan dạng nốt", "relevant_report_ids": [], "tags": ["medical_vn", "liver"]}
+{"id": "RAG022", "query": "phù phổi cấp", "relevant_report_ids": [], "tags": ["medical_vn", "pulmonary_edema"]}
+{"id": "RAG023", "query": "dày thành bàng quang", "relevant_report_ids": [], "tags": ["medical_vn", "bladder"]}
+{"id": "RAG024", "query": "vôi hóa động mạch chủ", "relevant_report_ids": [], "tags": ["medical_vn", "calcification"]}
+{"id": "RAG025", "query": "giãn phế quản", "relevant_report_ids": [], "tags": ["medical_vn", "bronchiectasis"]}

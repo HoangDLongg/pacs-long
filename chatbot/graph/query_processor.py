@@ -44,10 +44,10 @@ INTENT_RULES = [
     # (pattern, intent) — thứ tự quan trọng, match trước ưu tiên
 
     # statistics: thống kê, đếm, tỷ lệ, phần trăm, biểu đồ
-    (r'(?:thống\s*kê|bao\s*nh[iư][eê]?u|số\s*lượng|tổng\s*số|đếm|count|có\s*bao\s*nhieu|tỷ\s*lệ|phần\s*trăm|biểu\s*đồ|chart|stat|ratio|percent)', 'statistics'),
+    (r'(?:thống\s*kê|thong\s*ke|bao\s*nh[iư][eê]?u|số\s*lượng|so\s*luong|tổng\s*số|tong\s*so|đếm|count|có\s*bao\s*nhieu|tỷ\s*lệ|phần\s*trăm|biểu\s*đồ|chart|stat|ratio|percent)', 'statistics'),
 
     # unread: chưa đọc, chưa xem, pending, chờ xử lý
-    (r'(?:chưa\s*(?:đọc|xem|có\s*(?:báo\s*cáo|kết\s*luận|kết\s*quả)|được\s*đọc|xử\s*lý|duyệt)|pending|unread|chờ\s*(?:xử\s*lý|duyệt|đọc)|new\s*report)', 'unread'),
+    (r'(?:chưa\s*(?:đọc|xem|có\s*(?:báo\s*cáo|kết\s*luận|kết\s*quả)|được\s*đọc|xử\s*lý|duyệt)|chua\s*(?:doc|xem|co\s*bao\s*cao)|pending|unread|chờ\s*(?:xử\s*lý|duyệt|đọc)|new\s*report)', 'unread'),
 
     # compare: so sánh, đối chiếu, khác biệt, trước/sau
     (r'(?:so\s*sánh|compare|đối\s*chiếu|khác\s*nhau|khác\s*biệt|trước\s*(?:và|&)\s*sau|before\s*(?:and|&)\s*after|đổi\s*chiếu|phân\s*biệt|như\s*thế\s*nào|thay\s*đổi\s*như\s*thế)', 'compare'),
@@ -59,7 +59,7 @@ INTENT_RULES = [
     (r'(?:tương\s*tự|similar|giống\s*như|na\s*ná|cùng\s*loại|cùng\s*kiểu|gần\s*giống|tương\s*đồng|có\s*ca\s*nào\s*giống|find\s*similar)', 'similar'),
 
     # recent: gần đây, mới nhất, ca mới
-    (r'(?:gần\s*đây|mới\s*nhất|gần\s*nhất|recent|gần\s*đây\s*nhất|ca\s*mới|báo\s*cáo\s*mới|kết\s*quả\s*mới|latest|last\s*(?:week|month|day)|hôm\s*nay|tuần\s*này|tháng\s*này|vừa\s*rồi)', 'recent'),
+    (r'(?:gần\s*đây|gan\s*day|mới\s*nhất|moi\s*nhat|gần\s*nhất|gan\s*nhat|recent|gần\s*đây\s*nhất|ca\s*mới|ca\s*moi|báo\s*cáo\s*mới|kết\s*quả\s*mới|latest|last\s*(?:week|month|day)|hôm\s*nay|hom\s*nay|tuần\s*này|tháng\s*này|vừa\s*rồi)', 'recent'),
 
     # explain: giải thích, ý nghĩa, đọc kết quả
     (r'(?:giải\s*thích|cho\s*tôi\s*biết|có\s*nghĩa\s*là|kết\s*luận.*có\s*ý\s*nghĩa|đọc\s*kết\s*quả|có\s*ý\s*nghĩa\s*gì|nghĩa\s*là\s*gì|what\s*does.*mean|điều\s*này\s*có\s*nghĩa|khám\s*thấy\s*là\s*gì|là\s*gì|có\s*nghiêm\s*trọng|có\s*nguy\s*hiểm|có\s*đáng\s*lo)', 'explain'),
@@ -134,7 +134,7 @@ BODY_PART_DICT = [
     ('đầu', 'HEAD'),
     ('brain', 'HEAD'),
     ('nhu mô gan', 'ABDOMEN'),
-    ('chụp gan', 'ABDOMEN'),
+    ('u gan', 'ABDOMEN'),
     ('gan', 'ABDOMEN'),
     ('bụng', 'ABDOMEN'),
     ('abdomen', 'ABDOMEN'),

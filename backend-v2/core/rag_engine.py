@@ -381,7 +381,7 @@ def hybrid_search(
     sparse_weight: float = 0.4,
     filters=None,
     use_reranker: Optional[bool] = None,
-    use_rewriter: bool = False,
+    use_rewriter: bool = True,
 ) -> List[Dict]:
     """
     Hybrid search: Dense (pgvector) + Sparse (BM25) + RRF + filter + rerank

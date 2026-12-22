@@ -22,6 +22,7 @@ from hybrid.llm_stream import (
     USE_OPENROUTER, OPENROUTER_MODELS,
     USE_GROQ, GROQ_MODEL,
     USE_GEMINI, GEMINI_MODEL,
+    get_circuit_status,
 )
 from utils.database import init_db
 from utils.models import get_embedding_model, get_knowledge_graph
@@ -101,7 +102,12 @@ async def health():
         else GEMINI_MODEL if USE_GEMINI
         else OLLAMA_MODEL
     )
-    return {"status": "ok", "model": active_model, "rag": "hybrid (vector+bm25+graph+pdf)"}
+    return {
+        "status": "ok",
+        "model": active_model,
+        "rag": "hybrid (vector+bm25+graph+pdf)",
+        "circuit_breaker": get_circuit_status(),
+    }
 
 # Include routers
 app.include_router(chat_router, prefix="/api/chat", tags=["Chat"])

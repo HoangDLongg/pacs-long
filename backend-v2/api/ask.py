@@ -12,6 +12,7 @@ Rate limit: 10 requests/minute/IP (tốn tài nguyên LLM)
 import os
 import re
 import sys
+import time
 import logging
 
 from fastapi import APIRouter, Depends, Request
@@ -20,7 +21,15 @@ from pydantic import BaseModel, Field
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+_BACKEND_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+_REPO_ROOT = os.path.dirname(_BACKEND_ROOT)
+if _BACKEND_ROOT not in sys.path:
+    sys.path.append(_BACKEND_ROOT)
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
+from shared.harness import HarnessTrace
+from database.connection import get_connection, release_connection
 from core.auth_utils import AuthUtils
 from core.audit_logger import log_action, AuditAction
 from models.user import User
@@ -63,12 +72,19 @@ def ask_endpoint(
     if not question:
         return {"intent": None, "answer": "Vui lòng nhập câu hỏi."}
 
+    trace = HarnessTrace(action="rag_ask", query=question, user_id=current_user.id)
+
     # Step 1: Classify
+    t_router = time.perf_counter()
     from core.query_router import classify
     intent, confidence, debug_info = classify(question)
-    logger.info(f"[Ask] Intent: {intent} (conf={confidence:.2f})")
+    trace.mark_stage("router_ms", t_router)
+    trace.meta["intent"] = intent
+    trace.meta["confidence"] = round(confidence, 4)
+    logger.info(f"[Ask][{trace.trace_id}] Intent: {intent} (conf={confidence:.2f})")
 
     result = {
+        "trace_id": trace.trace_id,
         "intent": intent,
         "confidence": round(confidence, 4),
         "question": question,
@@ -84,11 +100,19 @@ def ask_endpoint(
     from core.rag_safety import should_refuse, get_refusal_result
     refused, refusal_reason = should_refuse(question)
     if refused:
-        log_action(request, AuditAction.RAG_REFUSAL, detail=f"question={question[:100]}",
+        trace.meta["route"] = "refusal"
+        trace.meta["refused"] = True
+        trace.meta["refusal_reason"] = refusal_reason
+        trace.persist(get_connection, release_connection)
+        log_action(request, AuditAction.RAG_REFUSAL, detail=f"trace={trace.trace_id} question={question[:100]}",
                    user_id=current_user.id, username=current_user.username, role=current_user.role)
-        return get_refusal_result(question, refusal_reason)
+        ref_res = get_refusal_result(question, refusal_reason)
+        ref_res["trace_id"] = trace.trace_id
+        ref_res["timings_ms"] = trace.stages_ms
+        return ref_res
 
     if intent == "PATIENT_LOOKUP":
+        t_ret = time.perf_counter()
         from core.rag_engine import patient_search
         # Trích xuất tên (bỏ prefix "tìm", "bệnh nhân"...)
         name_query = re.sub(
@@ -96,6 +120,9 @@ def ask_endpoint(
             '', question, flags=re.IGNORECASE
         ).strip()
         patient_results = patient_search(name_query, limit=20)
+        trace.mark_stage("retrieval_ms", t_ret)
+        trace.meta["route"] = "patient_lookup"
+        trace.meta["hits"] = len(patient_results)
         result["rag_results"] = patient_results
         result["source"] = "patient_lookup"
         if patient_results:
@@ -109,7 +136,11 @@ def ask_endpoint(
         from core.grounding import apply_grounding_guard
 
         # Step 2: Retrieve
+        t_ret = time.perf_counter()
         rag_results = hybrid_search(question, top_k=10)
+        trace.mark_stage("retrieval_ms", t_ret)
+        trace.meta["route"] = "semantic_hybrid"
+        trace.meta["hits"] = len(rag_results)
         result["rag_results"] = rag_results
         result["source"] = "hybrid_search"
         result["rag_pipeline"] = "retrieve"  # R: hybrid search
@@ -117,18 +148,27 @@ def ask_endpoint(
         # Step 3: Generate — bỏ qua Ollama khi summarize=False (search nhanh)
         if body.summarize:
             result["rag_pipeline"] = "retrieve_augment_generate"  # RAG đủ: R + A + G
+            t_llm = time.perf_counter()
             gen = summarize(question, rag_results)
+            trace.mark_stage("llm_ms", t_llm)
             result["answer"] = gen["answer"]
             result["used_report_ids"] = gen.get("used_report_ids", [])
             result["citations"] = gen.get("citations", {})
             result["model"] = gen.get("model")
             result["fallback"] = gen.get("fallback", False)
+            trace.meta["model"] = gen.get("model")
+            trace.meta["hallucinated_citations"] = len(
+                (gen.get("citations") or {}).get("hallucinated", [])
+            )
 
             if not gen.get("fallback"):
+                t_grd = time.perf_counter()
                 context = build_context(rag_results[:5])
                 guard = apply_grounding_guard(gen["answer"], rag_results[:5], context)
+                trace.mark_stage("guardrail_ms", t_grd)
                 result["answer"] = guard["answer"]
                 result["grounding"] = guard["grounding"]
+                trace.meta["grounding_score"] = (guard.get("grounding") or {}).get("grounding_score")
                 if guard.get("warning"):
                     result["warning"] = guard["warning"]
         else:
@@ -158,8 +198,11 @@ def ask_endpoint(
         else:
             result["answer"] = "Không thể tạo truy vấn từ câu hỏi này."
 
+    result["timings_ms"] = trace.stages_ms
+    trace.persist(get_connection, release_connection)
+
     # Audit log for every ask request
-    log_action(request, AuditAction.RAG_QUERY, detail=f"intent={intent} question={question[:100]}",
+    log_action(request, AuditAction.RAG_QUERY, detail=f"trace={trace.trace_id} intent={intent} question={question[:100]}",
                user_id=current_user.id, username=current_user.username, role=current_user.role)
 
     return result
