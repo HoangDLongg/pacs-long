@@ -81,25 +81,26 @@ class PDFHybridRetriever:
                 return []
             
             conn = get_db()
-            cur = conn.cursor(cursor_factory=RealDictCursor)
-            cur.execute("""
-                SELECT id, content, metadata, chunk_index, source,
-                       1 - (embedding <=> %s::vector) AS dense_score
-                FROM chatbot_embeddings
-                WHERE source IN ('upload', 'report') AND embedding IS NOT NULL
-                ORDER BY embedding <=> %s::vector
-                LIMIT %s
-            """, (str(query_vec), str(query_vec), top_k))
-            
-            results = []
-            for row in cur.fetchall():
-                d = dict(row)
-                d["dense_score"] = round(float(d.get("dense_score", 0)), 4)
-                results.append(d)
-                
-            cur.close()
-            release_db(conn)
-            return results
+            try:
+                cur = conn.cursor(cursor_factory=RealDictCursor)
+                cur.execute("""
+                    SELECT id, content, metadata, chunk_index, source,
+                           1 - (embedding <=> %s::vector) AS dense_score
+                    FROM chatbot_embeddings
+                    WHERE source IN ('upload', 'report') AND embedding IS NOT NULL
+                    ORDER BY embedding <=> %s::vector
+                    LIMIT %s
+                """, (str(query_vec), str(query_vec), top_k))
+
+                results = []
+                for row in cur.fetchall():
+                    d = dict(row)
+                    d["dense_score"] = round(float(d.get("dense_score", 0)), 4)
+                    results.append(d)
+                cur.close()
+                return results
+            finally:
+                release_db(conn)
         except Exception as e:
             log.error(f"[PDFHybrid] Dense search error: {e}")
             return []

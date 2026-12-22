@@ -62,12 +62,14 @@ async def list_sessions():
 
 @router.get("/sessions/{sid}")
 async def get_session(sid: str):
+    conn = None
     try:
         conn = get_db()
         cur = conn.cursor(cursor_factory=RealDictCursor)
         cur.execute("SELECT * FROM chatbot_conversations WHERE id = %s", (sid,))
         session = cur.fetchone()
         if not session:
+            cur.close()
             raise HTTPException(404, "Not found")
         cur.execute("SELECT id, role, content, intent, COALESCE(metadata, '{}') AS metadata, created_at FROM chatbot_messages WHERE conversation_id = %s ORDER BY id", (sid,))
         messages = [dict(r) for r in cur.fetchall()]
@@ -91,27 +93,32 @@ async def get_session(sid: str):
             else:
                 i += 1
         cur.close()
-        release_db(conn)
         return {"id": session["id"], "title": session["title"], "turns": turns}
     except HTTPException:
         raise
     except Exception as e:
         log.error(f"Get session error: {e}")
         raise HTTPException(500, str(e))
+    finally:
+        if conn is not None:
+            release_db(conn)
 
 
 @router.delete("/sessions/{sid}")
 async def delete_session(sid: str):
+    conn = None
     try:
         conn = get_db()
         cur = conn.cursor()
         cur.execute("DELETE FROM chatbot_conversations WHERE id = %s", (sid,))
         conn.commit()
         cur.close()
-        release_db(conn)
         return {"message": "Đã xóa"}
     except Exception:
         raise HTTPException(500, "Error")
+    finally:
+        if conn is not None:
+            release_db(conn)
 
 
 @router.post("/sessions/{sid}/messages")

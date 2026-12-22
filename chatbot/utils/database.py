@@ -1,7 +1,8 @@
 import os
 import logging
 import threading
-from psycopg2.pool import ThreadedConnectionPool
+import time
+from psycopg2.pool import ThreadedConnectionPool, PoolError
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -16,6 +17,23 @@ POSTGRES_URL = f"postgresql://{DB_USER}:{DB_PASS}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 
 _db_pool = None
 _pool_lock = threading.Lock()
+_borrowed = {}  # id(conn) -> (conn, borrowed_at)
+POOL_MAX = int(os.getenv("DB_POOL_MAX", "15"))
+LEAK_TIMEOUT_S = 120
+
+
+def _reclaim_leaked():
+    """Tra lai pool cac connection bi giu qua lau (do code path loi khong goi release_db)."""
+    now = time.time()
+    for key, (conn, ts) in list(_borrowed.items()):
+        if now - ts > LEAK_TIMEOUT_S:
+            _borrowed.pop(key, None)
+            try:
+                _db_pool.putconn(conn, close=True)
+                log.warning("[DB] Reclaimed leaked connection (held %.0fs)", now - ts)
+            except Exception:
+                pass
+
 
 def get_db():
     global _db_pool
@@ -23,16 +41,25 @@ def get_db():
         with _pool_lock:
             if _db_pool is None:
                 try:
-                    _db_pool = ThreadedConnectionPool(1, 5, POSTGRES_URL)
-                    log.info("[DB] Connection pool created (min=1, max=5)")
+                    _db_pool = ThreadedConnectionPool(1, POOL_MAX, POSTGRES_URL)
+                    log.info(f"[DB] Connection pool created (min=1, max={POOL_MAX})")
                 except Exception as e:
                     log.error(f"DB pool creation failed: {e}")
                     raise
-    return _db_pool.getconn()
+    try:
+        conn = _db_pool.getconn()
+    except PoolError:
+        with _pool_lock:
+            _reclaim_leaked()
+        conn = _db_pool.getconn()
+    _borrowed[id(conn)] = (conn, time.time())
+    return conn
+
 
 def release_db(conn):
     global _db_pool
     if _db_pool and conn:
+        _borrowed.pop(id(conn), None)
         try:
             _db_pool.putconn(conn)
         except Exception:

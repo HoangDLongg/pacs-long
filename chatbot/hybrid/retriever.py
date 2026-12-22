@@ -90,31 +90,33 @@ class HybridRetriever:
                 return []
             
             conn = get_db()
-            cur = conn.cursor(cursor_factory=RealDictCursor)
-            # Dùng <=> theo đúng báo cáo
-            cur.execute("""
-                SELECT dr.id AS report_id, dr.study_id, dr.findings, dr.conclusion,
-                       dr.recommendation, dr.report_date,
-                       s.modality, s.study_date, s.body_part, s.description, s.status,
-                       p.full_name AS patient_name, p.patient_id AS patient_code,
-                       1 - (dr.embedding <=> %s::vector) AS score
-                FROM diagnostic_reports dr
-                JOIN studies s ON dr.study_id = s.id
-                JOIN patients p ON s.patient_id = p.id
-                WHERE dr.embedding IS NOT NULL
-                ORDER BY dr.embedding <=> %s::vector
-                LIMIT %s
-            """, (str(query_vec), str(query_vec), top_k * 2))
-            
-            results = []
-            for row in cur.fetchall():
-                d = dict(row)
-                d["dense_score"] = float(d.pop("score", 0))
-                results.append(d)
-                
-            cur.close()
-            release_db(conn)
-            return results
+            try:
+                cur = conn.cursor(cursor_factory=RealDictCursor)
+                # Dùng <=> theo đúng báo cáo
+                cur.execute("""
+                    SELECT dr.id AS report_id, dr.study_id, dr.findings, dr.conclusion,
+                           dr.recommendation, dr.report_date,
+                           s.modality, s.study_date, s.body_part, s.description, s.status,
+                           p.full_name AS patient_name, p.patient_id AS patient_code,
+                           1 - (dr.embedding <=> %s::vector) AS score
+                    FROM diagnostic_reports dr
+                    JOIN studies s ON dr.study_id = s.id
+                    JOIN patients p ON s.patient_id = p.id
+                    WHERE dr.embedding IS NOT NULL
+                    ORDER BY dr.embedding <=> %s::vector
+                    LIMIT %s
+                """, (str(query_vec), str(query_vec), top_k * 2))
+
+                results = []
+                for row in cur.fetchall():
+                    d = dict(row)
+                    d["dense_score"] = float(d.pop("score", 0))
+                    results.append(d)
+
+                cur.close()
+                return results
+            finally:
+                release_db(conn)
         except Exception as e:
             log.error(f"[HybridRetriever] Dense search error: {e}")
             return []

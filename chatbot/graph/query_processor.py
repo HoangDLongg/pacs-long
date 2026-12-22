@@ -9,8 +9,16 @@ Quy tắc:
 """
 
 import re
+import unicodedata
 from typing import Dict, List, Optional
 from dataclasses import dataclass, field
+
+
+def _strip_accents(s: str) -> str:
+    if not s:
+        return ""
+    s = s.replace("đ", "d").replace("Đ", "D")
+    return "".join(c for c in unicodedata.normalize("NFD", s) if unicodedata.category(c) != "Mn")
 
 
 @dataclass
@@ -238,15 +246,22 @@ def _extract_intent(text: str) -> str:
 
 
 def _extract_from_dict(text: str, dictionary: list) -> List[str]:
-    """Extract entities from dictionary, longest match first."""
+    """Extract entities from dictionary, longest match first (supports accented & unaccented Vietnamese)."""
     found = []
-    # Sort by length descending
+    text_no_acc = _strip_accents(text)
     sorted_dict = sorted(dictionary, key=lambda x: len(x[0]), reverse=True)
-    
+
     for pattern, normalized in sorted_dict:
-        if pattern in text and normalized not in found:
+        if normalized in found:
+            continue
+        pat_no_acc = _strip_accents(pattern)
+        if pattern in text:
             found.append(normalized)
-    
+        elif len(pat_no_acc) > 4 and pat_no_acc in text_no_acc:
+            found.append(normalized)
+        elif len(pat_no_acc) <= 4 and re.search(r'\b' + re.escape(pat_no_acc) + r'\b', text_no_acc):
+            found.append(normalized)
+
     return found
 
 

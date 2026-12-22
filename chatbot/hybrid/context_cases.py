@@ -17,6 +17,18 @@ from hybrid.retriever import hybrid_search
 
 log = logging.getLogger(__name__)
 
+
+def _is_patient_or_case_query(question: str) -> bool:
+    """Phân biệt câu hỏi tìm bệnh nhân / ca chụp trong PACS với câu hỏi kiến thức bệnh học chung."""
+    q = (question or "").lower()
+    markers = (
+        "bệnh nhân", "benh nhan", "bn ", "ai bị", "ai bi", "ai mắc", "ai mac",
+        "có ai", "co ai", "những ai", "nhung ai", "ca nào", "ca nao",
+        "danh sách", "danh sach", "liệt kê", "liet ke", "hồ sơ", "ho so",
+        "báo cáo", "bao cao", "trong hệ thống", "trong he thong", "bệnh án", "benh an",
+    )
+    return any(m in q for m in markers)
+
 def append_ai_analysis_context(context_parts: list, study_id: int) -> None:
     """Thêm block PHÂN TÍCH AI từ bảng ai_analysis vào context cho LLM."""
     if not study_id:
@@ -257,13 +269,12 @@ def build_context(question: str) -> tuple:
 
         if pq.patient_names:
             for name in pq.patient_names:
-                uploaded = search_uploaded_docs(name, limit=8)
+                uploaded = search_uploaded_docs(name, limit=5)
                 if uploaded:
                     pdf_results.extend(uploaded)
         else:
-            # Cau hoi kien thuc chung (benh / bo phan, khong co ten BN):
-            # tra ca kho tai lieu (ViMedical_Disease, ViX-Ray, PDF/TXT upload)
-            pdf_results = search_uploaded_docs(question, limit=8)
+            is_case_q = _is_patient_or_case_query(question)
+            pdf_results = search_uploaded_docs(question, limit=3 if is_case_q else 6)
         if pdf_results:
             sources.append("Vector(PDF)")
 
@@ -298,6 +309,7 @@ def build_context(question: str) -> tuple:
         # SQL body_part + abnormal
         if pq.body_parts:
             body_part = pq.body_parts[0]
+            conn = None
             try:
                 conn = get_db()
                 cur = conn.cursor(cursor_factory=RealDictCursor)
@@ -328,7 +340,6 @@ def build_context(question: str) -> tuple:
                     """, (f'%{body_part}%',))
                 sql_results = [dict(r) for r in cur.fetchall()]
                 cur.close()
-                release_db(conn)
                 if sql_results:
                     sources.append("SQL(body_part)")
                     context_parts.append(f"\nCA CHỤP {body_part.upper()} ({len(sql_results)} ca):")
@@ -347,6 +358,9 @@ def build_context(question: str) -> tuple:
                         })
             except Exception as e:
                 log.error(f"Body part search error: {e}")
+            finally:
+                if conn is not None:
+                    release_db(conn)
 
         if pdf_results:
             pdf_parts = []
@@ -355,10 +369,11 @@ def build_context(question: str) -> tuple:
                 pdf_results,
                 f"\n=== TÀI LIỆU / BÁO CÁO THAM KHẢO ({len(pdf_results)} kết quả) ===",
             )
-            if pq.patient_names:
+            if pq.patient_names or _is_patient_or_case_query(question):
+                # Cau hoi ve benh nhan / danh sach ca: GIU danh sach BN/ca chup len dau, tai lieu de sau
                 context_parts.extend(pdf_parts)
             else:
-                # Cau hoi kien thuc chung: uu tien tai lieu len dau (tranh bi cat khi context > 8000 ky tu)
+                # Cau hoi kien thuc chung: uu tien tai lieu len dau
                 context_parts[:0] = pdf_parts
 
         log_route("HYBRID", sources or ["Graph"])
@@ -368,6 +383,7 @@ def build_context(question: str) -> tuple:
     # DEFAULT: Hybrid Vector PDF + Graph + diagnostic_reports
     search_query = question
     route_sources = []
+    is_case_q = _is_patient_or_case_query(question)
 
     if G and (pq.diseases or pq.body_parts):
         from graph.entities import QueryEntities
@@ -382,26 +398,18 @@ def build_context(question: str) -> tuple:
             studies.extend(graph_result.get('studies', []))
             route_sources.append("Graph")
 
-    pdf_results = search_uploaded_docs(search_query, limit=8)
-    if pdf_results:
-        route_sources.append("Vector(PDF)")
-        append_pdf_chunks(
-            context_parts,
-            pdf_results,
-            f"KẾT QUẢ TỪ BÁO CÁO PDF ({len(pdf_results)} kết quả):",
-        )
-
     rag_results = hybrid_search(search_query, top_k=15)
+    report_parts = []
     if rag_results:
         route_sources.append("Vector+BM25(reports)")
-        context_parts.append(f"\nKẾT QUẢ BÁO CÁO PACS ({len(rag_results)} báo cáo):")
+        report_parts.append(f"\nKẾT QUẢ BÁO CÁO PACS ({len(rag_results)} báo cáo):")
         for r in rag_results[:15]:
             line = f"- {r['patient_name']} ({r['patient_code']}) - {r['study_date']} - {r['modality']}"
             if r.get('findings'):
                 line += f"\n  Findings: {r['findings'][:300]}"
             if r.get('conclusion'):
                 line += f"\n  Kết luận: {r['conclusion'][:200]}"
-            context_parts.append(line)
+            report_parts.append(line)
             studies.append({
                 'study_id': r['study_id'], 'report_id': r['report_id'],
                 'patient_name': r['patient_name'], 'patient_code': r['patient_code'],
@@ -410,6 +418,23 @@ def build_context(question: str) -> tuple:
                 'conclusion': (r.get('conclusion') or '')[:200],
                 'score': r['score'],
             })
+
+    pdf_results = search_uploaded_docs(search_query, limit=3 if is_case_q else 6)
+    pdf_parts = []
+    if pdf_results:
+        route_sources.append("Vector(PDF)")
+        append_pdf_chunks(
+            pdf_parts,
+            pdf_results,
+            f"TÀI LIỆU Y KHOA THAM KHẢO ({len(pdf_results)} kết quả):",
+        )
+
+    if is_case_q:
+        context_parts.extend(report_parts)
+        context_parts.extend(pdf_parts)
+    else:
+        context_parts.extend(pdf_parts)
+        context_parts.extend(report_parts)
 
     if route_sources:
         log_route("HYBRID", route_sources)
