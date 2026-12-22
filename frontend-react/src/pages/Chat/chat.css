@@ -206,6 +206,7 @@
 .chat-messages {
   flex: 1;
   overflow-y: auto;
+  scroll-behavior: auto;
   padding: 24px;
   display: flex;
   flex-direction: column;
@@ -419,6 +420,27 @@
   color: var(--text-muted);
   font-family: var(--font-mono);
   letter-spacing: 0.02em;
+}
+
+/* ── Streaming Cursor ────────────────────────────────────────────── */
+.stream-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  margin-left: 2px;
+  vertical-align: -0.15em;
+  border-radius: 1px;
+  background: var(--accent);
+  animation: stream-cursor-blink 0.9s ease-in-out infinite;
+}
+
+@keyframes stream-cursor-blink {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.15;
+  }
 }
 
 /* ── Loading Dots ────────────────────────────────────────────────── */

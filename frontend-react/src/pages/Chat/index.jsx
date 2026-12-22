@@ -5,7 +5,7 @@
  * Dials: VARIANCE=5, MOTION=3, DENSITY=3
  */
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, memo } from "react";
 import { useNavigate } from "react-router-dom";
 import AppIcon from "@/components/ui/AppIcon";
 import StatusBadge from "@/components/shared/StatusBadge";
@@ -30,18 +30,28 @@ function formatDate(dateStr) {
   }
 }
 
-function renderMarkdown(text) {
+function renderMarkdown(text, isStreaming = false) {
   if (!text) return "";
   // Escape HTML to prevent XSS
-  const escaped = text
+  let escaped = text
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
-  return escaped
+
+  escaped = escaped
     .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
-    .replace(/__(.*?)__/g, "<strong>$1</strong>")
+    .replace(/__(.*?)__/g, "<strong>$1</strong>");
+
+  if (isStreaming) {
+    // Prevent raw "**" flicker while bold text is still streaming
+    escaped = escaped
+      .replace(/\*\*([^\n*]+)\*?$/, "<strong>$1</strong>")
+      .replace(/\*{1,2}$/, "");
+  }
+
+  return escaped
     .replace(/\*(.*?)\*/g, "<em>$1</em>")
     .replace(/_(.*?)_/g, "<em>$1</em>")
     .replace(/`(.*?)`/g, "<code>$1</code>")
@@ -59,7 +69,7 @@ const QUICK_ACTIONS = [
 
 // ── Sub-components ─────────────────────────────────────────────────
 
-function ChatMessage({ message, isUser, isSystem }) {
+const ChatMessage = memo(function ChatMessage({ message, isUser, isSystem }) {
   const avatarLabel = isUser ? "U" : "AI";
   const msgClass = isUser ? "user" : isSystem ? "system" : "assistant";
 
@@ -77,7 +87,11 @@ function ChatMessage({ message, isUser, isSystem }) {
           <div
             className="chat-text"
             dangerouslySetInnerHTML={{
-              __html: renderMarkdown(message.content) + (message.isLoading ? '<span class="stream-cursor">▍</span>' : ''),
+              __html:
+                renderMarkdown(message.content, Boolean(message.isLoading)) +
+                (message.isLoading
+                  ? '<span class="stream-cursor" aria-hidden="true"></span>'
+                  : ""),
             }}
           />
         )}
@@ -89,7 +103,7 @@ function ChatMessage({ message, isUser, isSystem }) {
       </div>
     </div>
   );
-}
+});
 
 function ChatWorklist({ studies, navigate }) {
   if (!studies?.length) return null;
@@ -275,15 +289,43 @@ export default function ChatPage() {
   const [studies, setStudies] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
   const [showMobileSessions, setShowMobileSessions] = useState(false);
+  const messagesContainerRef = useRef(null);
   const messagesEndRef = useRef(null);
+  const isNearBottomRef = useRef(true);
+  const streamRafRef = useRef(null);
+  const streamTokenRef = useRef(0);
 
-  useEffect(() => {
-    loadSessions();
+  const cancelActiveStream = useCallback(() => {
+    streamTokenRef.current += 1;
+    if (streamRafRef.current !== null) {
+      cancelAnimationFrame(streamRafRef.current);
+      streamRafRef.current = null;
+    }
+  }, []);
+
+  const scrollToBottom = useCallback(() => {
+    const el = messagesContainerRef.current;
+    if (!el) return;
+    el.scrollTop = el.scrollHeight;
+  }, []);
+
+  const handleMessagesScroll = useCallback(() => {
+    const el = messagesContainerRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    isNearBottomRef.current = distanceFromBottom < 100;
   }, []);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    loadSessions();
+    return () => cancelActiveStream();
+  }, [cancelActiveStream]);
+
+  useEffect(() => {
+    if (isNearBottomRef.current) {
+      scrollToBottom();
+    }
+  }, [messages, studies, scrollToBottom]);
 
   const loadSessions = async () => {
     try {
@@ -295,6 +337,9 @@ export default function ChatPage() {
   };
 
   const loadSession = async (sessionId) => {
+    cancelActiveStream();
+    setIsLoading(false);
+    isNearBottomRef.current = true;
     try {
       const data = await getSession(sessionId);
       setActiveSession(sessionId);
@@ -331,6 +376,9 @@ export default function ChatPage() {
   };
 
   const handleNewSession = async () => {
+    cancelActiveStream();
+    setIsLoading(false);
+    isNearBottomRef.current = true;
     try {
       const session = await createSession();
       setSessions((prev) => [session, ...prev]);
@@ -348,6 +396,8 @@ export default function ChatPage() {
       await deleteSession(sessionId);
       setSessions((prev) => prev.filter((s) => s.id !== sessionId));
       if (activeSession === sessionId) {
+        cancelActiveStream();
+        setIsLoading(false);
         setActiveSession(null);
         setMessages([]);
         setStudies([]);
@@ -358,6 +408,9 @@ export default function ChatPage() {
   };
 
   const handleSendMessage = useCallback(async (message) => {
+    cancelActiveStream();
+    const myStreamToken = streamTokenRef.current;
+
     let sessionId = activeSession;
 
     if (!sessionId) {
@@ -381,15 +434,17 @@ export default function ChatPage() {
       }
     }
 
+    isNearBottomRef.current = true;
+
+    const nowTs = Date.now();
     const userMsg = {
-      id: `user-${Date.now()}`,
+      id: `user-${nowTs}`,
       content: message,
       isUser: true,
       timestamp: new Date().toISOString(),
     };
-    setMessages((prev) => [...prev, userMsg]);
 
-    const assistantMsgId = `assistant-${Date.now()}`;
+    const assistantMsgId = `assistant-${nowTs + 1}`;
     const assistantMsg = {
       id: assistantMsgId,
       content: "",
@@ -397,59 +452,126 @@ export default function ChatPage() {
       isLoading: true,
       timestamp: new Date().toISOString(),
     };
-    setMessages((prev) => [...prev, assistantMsg]);
+    setMessages((prev) => [...prev, userMsg, assistantMsg]);
     setIsLoading(true);
 
-    let fullContent = "";
+    // 60fps typewriter smoother: turns bursty SSE packets into steady frame-by-frame flow
+    let rawContent = "";
+    let displayedLen = 0;
+    let streamDone = false;
+    let lastFrameTime = 0;
+    let carry = 1; // Paint first token immediately on next frame
+
+    const commitDisplayed = (content, stillLoading) => {
+      setMessages((prev) => {
+        const idx = prev.findIndex((m) => m.id === assistantMsgId);
+        if (idx === -1) return prev;
+        const curr = prev[idx];
+        if (curr.content === content && curr.isLoading === stillLoading) {
+          return prev;
+        }
+        const updated = [...prev];
+        updated[idx] = { ...curr, content, isLoading: stillLoading };
+        return updated;
+      });
+    };
+
+    const finishStream = () => {
+      if (streamRafRef.current !== null) {
+        cancelAnimationFrame(streamRafRef.current);
+        streamRafRef.current = null;
+      }
+      if (streamTokenRef.current !== myStreamToken) return;
+      const finalContent =
+        rawContent || "Không có phản hồi từ hệ thống. Vui lòng thử lại.";
+      displayedLen = finalContent.length;
+      commitDisplayed(finalContent, false);
+      setIsLoading(false);
+      loadSessions();
+    };
+
+    const tick = (now) => {
+      if (streamTokenRef.current !== myStreamToken) {
+        streamRafRef.current = null;
+        return;
+      }
+
+      const dt = lastFrameTime ? Math.min(now - lastFrameTime, 50) : 16.67;
+      lastFrameTime = now;
+
+      const backlog = rawContent.length - displayedLen;
+      if (backlog > 0) {
+        const drainWindowMs = streamDone ? 85 : 180;
+        const minCharsPerMs = streamDone ? 0.18 : 0.08;
+        const charsPerMs = Math.max(minCharsPerMs, backlog / drainWindowMs);
+
+        carry += charsPerMs * dt;
+        const step = Math.floor(carry);
+        if (step > 0) {
+          carry -= step;
+          let nextLen = Math.min(rawContent.length, displayedLen + step);
+          // Avoid splitting UTF-16 surrogate pairs (e.g. emoji)
+          if (
+            nextLen < rawContent.length &&
+            rawContent.charCodeAt(nextLen - 1) >= 0xd800 &&
+            rawContent.charCodeAt(nextLen - 1) <= 0xdbff
+          ) {
+            nextLen += 1;
+          }
+          displayedLen = nextLen;
+          commitDisplayed(rawContent.slice(0, displayedLen), true);
+        }
+      }
+
+      if (displayedLen < rawContent.length) {
+        streamRafRef.current = requestAnimationFrame(tick);
+      } else if (streamDone) {
+        finishStream();
+      } else {
+        streamRafRef.current = null;
+        lastFrameTime = 0;
+      }
+    };
+
+    const ensureLoop = () => {
+      if (streamTokenRef.current !== myStreamToken) return;
+      if (streamRafRef.current === null) {
+        lastFrameTime = 0;
+        streamRafRef.current = requestAnimationFrame(tick);
+      }
+    };
 
     await sendMessage(sessionId, message, null, {
       onMetadata: (data) => {
+        if (streamTokenRef.current !== myStreamToken) return;
         setStudies(data.studies?.length ? data.studies : []);
       },
       onChunk: (chunk) => {
-        fullContent += chunk;
-        setMessages((prev) => {
-          const updated = [...prev];
-          const lastIdx = updated.length - 1;
-          if (lastIdx >= 0 && !updated[lastIdx].isUser) {
-            // Clone the message object to trigger React re-render
-            updated[lastIdx] = { ...updated[lastIdx], content: fullContent };
-          }
-          return updated;
-        });
+        if (streamTokenRef.current !== myStreamToken || !chunk) return;
+        rawContent += chunk;
+        ensureLoop();
       },
       onDone: () => {
-        setMessages((prev) => {
-          const updated = [...prev];
-          const lastIdx = updated.length - 1;
-          if (lastIdx >= 0 && !updated[lastIdx].isUser) {
-            // Clone and mark as done; use fallback if answer is empty
-            const finalContent = fullContent || "Không có phản hồi từ hệ thống. Vui lòng thử lại.";
-            updated[lastIdx] = { ...updated[lastIdx], content: finalContent, isLoading: false };
-          }
-          return updated;
-        });
-        setIsLoading(false);
-        loadSessions();
+        if (streamTokenRef.current !== myStreamToken) return;
+        streamDone = true;
+        if (document.hidden || displayedLen >= rawContent.length) {
+          finishStream();
+        } else {
+          ensureLoop();
+        }
       },
       onError: (err) => {
+        if (streamTokenRef.current !== myStreamToken) return;
         console.error("Send message failed:", err);
-        setMessages((prev) => {
-          const updated = [...prev];
-          const lastIdx = updated.length - 1;
-          if (lastIdx >= 0 && !updated[lastIdx].isUser) {
-            updated[lastIdx] = {
-              ...updated[lastIdx],
-              content: `Lỗi: ${err.message}`,
-              isLoading: false,
-            };
-          }
-          return updated;
-        });
+        if (streamRafRef.current !== null) {
+          cancelAnimationFrame(streamRafRef.current);
+          streamRafRef.current = null;
+        }
+        commitDisplayed(`Lỗi: ${err.message}`, false);
         setIsLoading(false);
       },
     });
-  }, [activeSession]);
+  }, [activeSession, cancelActiveStream]);
 
   const handleUploadPDF = async (file) => {
     let sessionId = activeSession;
@@ -544,7 +666,11 @@ export default function ChatPage() {
           </button>
         </div>
 
-        <div className="chat-messages">
+        <div
+          className="chat-messages"
+          ref={messagesContainerRef}
+          onScroll={handleMessagesScroll}
+        >
           {messages.length === 0 && (
             <div className="chat-welcome">
               <h3>PACS++ AI Assistant</h3>

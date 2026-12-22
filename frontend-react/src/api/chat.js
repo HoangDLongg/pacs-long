@@ -182,6 +182,9 @@ export async function sendMessage(
               onMetadata(data);
             } else if (data.type === "chunk" && onChunk) {
               onChunk(data.content);
+            } else if (data.type === "error" && onError && !doneSignalled) {
+              doneSignalled = true;
+              onError(new Error(data.message || "Lỗi xử lý từ server"));
             } else if (data.type === "done" && onDone && !doneSignalled) {
               doneSignalled = true;
               onDone();
