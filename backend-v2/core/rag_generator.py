@@ -220,6 +220,38 @@ def summarize(question: str, retrieved: List[Dict]) -> Dict:
         {"role": "user", "content": prompt},
     ]
 
+    # --- LLM #0: OpenRouter ---
+    if not answer and getattr(config, "OPENROUTER_API_KEY", ""):
+        for or_model in getattr(config, "OPENROUTER_MODELS", []):
+            try:
+                resp = requests.post(
+                    "https://openrouter.ai/api/v1/chat/completions",
+                    headers={
+                        "Authorization": f"Bearer {config.OPENROUTER_API_KEY}",
+                        "Content-Type": "application/json",
+                        "HTTP-Referer": "https://pacs.noace.dev",
+                        "X-Title": "PACS++ Mini",
+                    },
+                    json={
+                        "model": or_model,
+                        "messages": messages,
+                        "temperature": 0.3,
+                        "max_tokens": 1024,
+                        "reasoning": {"effort": "low"},
+                    },
+                    timeout=(10, 45),
+                )
+                if resp.status_code == 200:
+                    answer = (resp.json().get("choices", [{}])[0].get("message", {}).get("content") or "").strip()
+                    if answer:
+                        model_used = f"openrouter/{or_model}"
+                        logger.info(f"[RAG] Summarize OK ({len(answer)} chars, {model_used})")
+                        break
+                else:
+                    logger.warning(f"[RAG] OpenRouter {or_model} returned {resp.status_code}: {resp.text[:160]}")
+            except Exception as e:
+                logger.warning(f"[RAG] OpenRouter {or_model} failed: {e}")
+
     # --- LLM #1: Groq ---
     if not answer and config.GROQ_API_KEY:
         try:

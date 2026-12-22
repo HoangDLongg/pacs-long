@@ -21,6 +21,12 @@ USE_GEMINI = os.getenv("USE_GEMINI", "true").lower() == "true" and GEMINI_API_KE
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 GROQ_MODEL = os.getenv("GROQ_MODEL", "qwen/qwen3-32b")
 USE_GROQ = os.getenv("USE_GROQ", "true").lower() == "true" and GROQ_API_KEY
+OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "").strip()
+OPENROUTER_MODELS = [m.strip() for m in os.getenv(
+    "OPENROUTER_MODELS",
+    "nvidia/nemotron-3-ultra-550b-a55b:free,nvidia/nemotron-3.5-lightning:free,nvidia/nemotron-3.5-super-vl:free,google/gemma-4-31b-it:free,z-ai/glm-5.3:free,recursive/flint-v1.1:free,openrouter/free"
+).split(",") if m.strip()]
+USE_OPENROUTER = os.getenv("USE_OPENROUTER", "true").lower() == "true" and bool(OPENROUTER_API_KEY)
 
 SYSTEM_PROMPT = """Bạn là một chuyên gia y tế giàu kinh nghiệm nhưng đang trò chuyện thân mật như một người bạn đồng nghiệp với người dùng. 
 
@@ -178,8 +184,64 @@ async def ask_groq_stream(user_msg: str):
         yield f"Lỗi: {e}"
 
 
+async def ask_openrouter_stream(user_msg: str, model: str):
+    """Stream response from OpenRouter API."""
+    log.info(f"[OpenRouter] Starting {model}...")
+    async with httpx.AsyncClient(timeout=httpx.Timeout(60.0, connect=10.0, read=35.0)) as client:
+        async with client.stream(
+            "POST",
+            "https://openrouter.ai/api/v1/chat/completions",
+            headers={
+                "Authorization": f"Bearer {OPENROUTER_API_KEY}",
+                "Content-Type": "application/json",
+                "HTTP-Referer": "https://pacs.noace.dev",
+                "X-Title": "PACS++ Mini",
+            },
+            json={
+                "model": model,
+                "messages": [
+                    {"role": "system", "content": SYSTEM_PROMPT},
+                    {"role": "user", "content": user_msg},
+                ],
+                "max_tokens": 4096,
+                "temperature": 0.3,
+                "reasoning": {"effort": "low"},
+                "stream": True,
+            },
+        ) as resp:
+            if resp.status_code != 200:
+                body = (await resp.aread()).decode("utf-8", "ignore")
+                raise RuntimeError(f"OpenRouter {resp.status_code}: {body[:200]}")
+
+            chunk_count = 0
+            async for line in resp.aiter_lines():
+                if not line.startswith("data: "):
+                    continue
+                data_str = line[6:].strip()
+                if data_str == "[DONE]":
+                    break
+                try:
+                    data = json.loads(data_str)
+                    if "error" in data:
+                        raise RuntimeError(f"OpenRouter stream error: {data['error']}")
+                    choices = data.get("choices") or []
+                    if not choices:
+                        continue
+                    delta = choices[0].get("delta") or {}
+                    content = delta.get("content") or ""
+                    if content:
+                        chunk_count += 1
+                        yield content
+                except json.JSONDecodeError:
+                    continue
+
+            if chunk_count == 0:
+                raise RuntimeError(f"OpenRouter {model} returned 0 text chunks")
+            log.info(f"[OpenRouter] Done {model}, {chunk_count} chunks")
+
+
 async def ask_llm_stream(question: str, context: str):
-    """Main LLM entry point - uses Groq > Gemini > Ollama."""
+    """Main LLM entry point - uses OpenRouter > Groq > Gemini > Ollama."""
     # Truncate context
     if len(context) > 8000:
         cut = context[:8000].rfind('\n')
@@ -189,6 +251,16 @@ async def ask_llm_stream(question: str, context: str):
             context = context[:8000] + "\n...(đã cắt bớt)"
     
     user_msg = f"=== DỮ LIỆU PACS ===\n{context}\n===\n\nCâu hỏi: {question}"
+
+    if USE_OPENROUTER:
+        for or_model in OPENROUTER_MODELS:
+            try:
+                async for chunk in ask_openrouter_stream(user_msg, or_model):
+                    yield chunk
+                return
+            except Exception as e:
+                log.warning(f"[LLM] OpenRouter {or_model} failed: {str(e)[:180]}")
+        log.error("[LLM] All OpenRouter models failed, trying fallback providers...")
     
     # Priority: Groq > Gemini > Ollama
     if USE_GROQ:
