@@ -246,21 +246,23 @@ def _extract_intent(text: str) -> str:
 
 
 def _extract_from_dict(text: str, dictionary: list) -> List[str]:
-    """Extract entities from dictionary, longest match first (supports accented & unaccented Vietnamese)."""
+    """Extract entities from dictionary, longest match first (supports unaccented Vietnamese queries)."""
     found = []
     text_no_acc = _strip_accents(text)
+    is_unaccented = (text == text_no_acc)
     sorted_dict = sorted(dictionary, key=lambda x: len(x[0]), reverse=True)
 
     for pattern, normalized in sorted_dict:
         if normalized in found:
             continue
-        pat_no_acc = _strip_accents(pattern)
         if pattern in text:
             found.append(normalized)
-        elif len(pat_no_acc) > 4 and pat_no_acc in text_no_acc:
-            found.append(normalized)
-        elif len(pat_no_acc) <= 4 and re.search(r'\b' + re.escape(pat_no_acc) + r'\b', text_no_acc):
-            found.append(normalized)
+        elif is_unaccented:
+            pat_no_acc = _strip_accents(pattern)
+            if len(pat_no_acc) > 4 and pat_no_acc in text_no_acc:
+                found.append(normalized)
+            elif len(pat_no_acc) <= 4 and re.search(r'\b' + re.escape(pat_no_acc) + r'\b', text_no_acc):
+                found.append(normalized)
 
     return found
 
