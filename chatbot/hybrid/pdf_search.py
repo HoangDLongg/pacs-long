@@ -161,17 +161,31 @@ class PDFHybridRetriever:
             return []
             
         scores = self.bm25_index.get_scores(tokens)
-        top_indices = np.argsort(scores)[::-1][:top_k]
-        
+        # Fetch wider candidate pool then boost exact adjacent phrase matches
+        # (e.g., "cam cum" / "benh cum" beats unrelated "cam giac ... dau dau cum")
+        cand_k = min(len(self.corpus), max(top_k * 3, 30))
+        top_indices = np.argsort(scores)[::-1][:cand_k]
+        bigrams = [f"{tokens[i]} {tokens[i + 1]}" for i in range(len(tokens) - 1)]
+
         results = []
         for idx in top_indices:
-            score = scores[idx]
-            if score > 0:
-                doc = dict(self.corpus[idx])
-                doc["sparse_score"] = float(score)
-                results.append(doc)
-                
-        return results
+            score = float(scores[idx])
+            if score <= 0:
+                continue
+            doc = dict(self.corpus[idx])
+            if bigrams:
+                fn_txt = self._filename_text(doc.get("metadata"))
+                doc_ascii = self._strip_accents(f"{fn_txt} {doc.get('content', '')[:1500]}")
+                doc_ascii = re.sub(r'[^a-z0-9\s]', ' ', doc_ascii)
+                doc_ascii = re.sub(r'\s+', ' ', doc_ascii)
+                hits = sum(1 for bg in bigrams if bg in doc_ascii)
+                if hits:
+                    score *= (1.0 + 0.45 * hits)
+            doc["sparse_score"] = score
+            results.append(doc)
+
+        results.sort(key=lambda x: x["sparse_score"], reverse=True)
+        return results[:top_k]
 
     @staticmethod
     def _doc_filename(doc: Dict) -> str:

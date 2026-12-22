@@ -265,7 +265,17 @@ async def ask_llm_stream(question: str, context: str):
         else:
             context = context[:5000] + "\n...(đã cắt bớt)"
     
-    user_msg = f"=== DỮ LIỆU PACS ===\n{context}\n===\n\nCâu hỏi: {question}"
+    # Help LLM interpret unaccented Vietnamese queries accurately (e.g. "DO DAU" -> "do đâu", not "đau đầu")
+    q_for_llm = question
+    try:
+        from core.embeddings import restore_diacritics
+        restored = restore_diacritics(question.strip())
+        if restored and restored.lower() != question.strip().lower():
+            q_for_llm = f"{restored} (nguyên văn: {question.strip()})"
+    except Exception:
+        pass
+
+    user_msg = f"=== DỮ LIỆU PACS ===\n{context}\n===\n\nCâu hỏi: {q_for_llm}"
 
     if USE_OPENROUTER:
         for or_model in OPENROUTER_MODELS:
