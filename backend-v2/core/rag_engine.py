@@ -452,11 +452,14 @@ def hybrid_search(
         except Exception as e:
             logger.warning(f"[Hybrid] rewriter failed: {e}")
 
-    # 1+2. Retrieve dense + sparse for each variant; dedupe keeping max score
+    # 1+2. Retrieve dense + sparse; dedupe keeping max score.
+    # Run BM25 on all synonym variants (~0.3ms each), but cap dense_search to
+    # primary query (+ 1 top synonym variant) to avoid redundant CPU embeddings.
     dense_by_id: Dict = {}
     dense_raw_scores: Dict[int, float] = {}
     sparse_by_id: Dict = {}
-    for variant in queries_to_run:
+    dense_variants = queries_to_run[:2]
+    for variant in dense_variants:
         for d in dense_search(variant, top_k=retrieve_k, min_score=None):
             d_id = d["report_id"]
             dense_raw_scores[d_id] = max(dense_raw_scores.get(d_id, 0), d.get("score", 0))
@@ -464,6 +467,7 @@ def hybrid_search(
                 continue
             if d_id not in dense_by_id or d.get("score", 0) > dense_by_id[d_id].get("score", 0):
                 dense_by_id[d_id] = d
+    for variant in queries_to_run:
         for s in sparse_search(variant, top_k=retrieve_k):
             s_id = s["report_id"]
             if s_id not in sparse_by_id or s.get("score", 0) > sparse_by_id[s_id].get("score", 0):

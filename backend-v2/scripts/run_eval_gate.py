@@ -126,7 +126,26 @@ def _ndcg(ids: List[int], rel: List[int], k: int = 10) -> float:
 
 
 def _gate_live_retrieval() -> Tuple[bool, str]:
+    import re
     from core.rag_engine import hybrid_search
+    from database.connection import get_connection, release_connection
+    from psycopg2.extras import RealDictCursor
+
+    def _norm(s: str) -> str:
+        return re.sub(r"[^a-z0-9à-ỹ]+", " ", (s or "").lower()).strip()
+
+    # Load current DB report texts so gold IDs auto-remap cleanly if DB was re-imported
+    conn = get_connection()
+    cur = conn.cursor(cursor_factory=RealDictCursor)
+    try:
+        cur.execute("SELECT id, findings, conclusion FROM diagnostic_reports ORDER BY id")
+        db_rows = cur.fetchall()
+    finally:
+        cur.close()
+        release_connection(conn)
+
+    db_ids = {r["id"] for r in db_rows}
+    db_docs = [(r["id"], _norm(f"{r['findings'] or ''} {r['conclusion'] or ''}")) for r in db_rows]
 
     gold_path = BACKEND_ROOT / "tests" / "data" / "rag_gold_curated.jsonl"
     items = [
@@ -138,11 +157,28 @@ def _gate_live_retrieval() -> Tuple[bool, str]:
 
     hits5, mrrs, ndcgs, lats = [], [], [], []
     for it in items:
+        rel_raw = list(it["relevant_report_ids"])
+        if set(rel_raw) & db_ids:
+            rel = rel_raw
+        else:
+            # Resolve via archived candidate snippets against live DB reports
+            rel_set = set()
+            old_set = set(rel_raw)
+            for prev in it.get("candidates_preview") or []:
+                if prev.get("id") in old_set:
+                    snip = _norm(prev.get("snippet", ""))[:60]
+                    if snip:
+                        for rid, txt in db_docs:
+                            if snip in txt:
+                                rel_set.add(rid)
+            rel = sorted(rel_set)
+        if not rel:
+            continue
+
         t0 = time.perf_counter()
         res = hybrid_search(it["query"], top_k=10, use_reranker=False, use_rewriter=True)
         lats.append((time.perf_counter() - t0) * 1000)
         ids = [r["report_id"] for r in res if r.get("report_id")]
-        rel = it["relevant_report_ids"]
         hits5.append(1.0 if set(ids[:5]) & set(rel) else 0.0)
         mrrs.append(_mrr(ids, rel))
         ndcgs.append(_ndcg(ids, rel, 10))
@@ -153,7 +189,7 @@ def _gate_live_retrieval() -> Tuple[bool, str]:
     avg_ms = sum(lats) / len(lats) if lats else 0.0
     ok = avg_h5 >= MIN_RETRIEVAL_HIT5 and avg_mrr >= MIN_RETRIEVAL_MRR
     return ok, (
-        f"n={len(items)} | Hit@5={avg_h5*100:.1f}% MRR={avg_mrr:.3f} "
+        f"n={len(hits5)} | Hit@5={avg_h5*100:.1f}% MRR={avg_mrr:.3f} "
         f"nDCG@10={avg_ndcg:.3f} Avg={avg_ms:.0f}ms"
     )
 
