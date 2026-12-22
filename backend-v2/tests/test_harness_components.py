@@ -106,3 +106,145 @@ def test_answer_validator_accepts_grounded_answer():
     res = validate_answer("Nguyễn Văn Tuấn bị gì?", ans, ctx)
     assert res.is_valid is True
     assert res.score == 1.0
+
+
+# ── 5. Pillar 2: Session Working Memory & Follow-up Resolution ───────
+
+def test_session_memory_resolves_patient_anaphora():
+    from harness.memory import SessionState, resolve_followup_query
+
+    state = SessionState(
+        session_id="sess-1",
+        recent_turns=[{"question": "Nguyen Van Tuan bi benh gi?", "answer": "BN A000801 bị tổn thương phổi kẽ."}],
+        active_patient_name="Nguyễn Văn Tuấn",
+        active_patient_code="A000801",
+    )
+    resolved, used = resolve_followup_query("kết quả AI của bệnh nhân đó thế nào?", state)
+    assert used is True
+    assert "A000801" in resolved
+    assert "Nguyễn Văn Tuấn" in resolved
+
+
+def test_session_memory_resolves_topic_continuation():
+    from harness.memory import SessionState, resolve_followup_query
+
+    state = SessionState(
+        session_id="sess-2",
+        recent_turns=[{"question": "BENH CAM CUM DO DAU", "answer": "Bệnh cúm do vi rút Influenza..."}],
+        active_topic="BENH CAM CUM",
+    )
+    resolved, used = resolve_followup_query("triệu chứng và phòng ngừa?", state)
+    assert used is True
+    assert "BENH CAM CUM" in resolved
+
+
+def test_session_memory_keeps_standalone_query_unchanged():
+    from harness.memory import SessionState, resolve_followup_query
+
+    state = SessionState(
+        session_id="sess-3",
+        recent_turns=[{"question": "Nguyen Van Tuan bi benh gi?", "answer": "BN A000801..."}],
+        active_patient_name="Nguyễn Văn Tuấn",
+        active_patient_code="A000801",
+    )
+    resolved, used = resolve_followup_query("Hồ sơ bệnh nhân AP-95DK", state)
+    assert used is False
+    assert resolved == "Hồ sơ bệnh nhân AP-95DK"
+
+
+# ── 6. Pillar 3: Tool Registry & MCP JSON-RPC 2.0 Server ─────────────
+
+def test_tool_registry_exposes_six_readonly_clinical_tools():
+    from harness.tools import get_tool_registry
+
+    reg = get_tool_registry()
+    names = {s.name for s in reg.list_specs()}
+    assert {
+        "lookup_patient",
+        "query_medical_graph",
+        "get_pacs_stats",
+        "get_studies_list",
+        "search_reports_hybrid",
+        "search_medical_kb",
+    }.issubset(names)
+    assert all(s.read_only for s in reg.list_specs())
+
+    bad = reg.execute("nonexistent_tool", {})
+    assert bad.ok is False
+    assert "Unknown tool" in (bad.error or "")
+
+
+def test_mcp_server_jsonrpc_protocol():
+    from harness.mcp_server import handle_mcp_request
+
+    init = handle_mcp_request({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+    assert init["result"]["serverInfo"]["name"] == "pacs-mini-harness"
+
+    tools_resp = handle_mcp_request({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+    assert len(tools_resp["result"]["tools"]) >= 6
+
+    res_list = handle_mcp_request({"jsonrpc": "2.0", "id": 3, "method": "resources/list"})
+    assert any(r["uri"] == "pacs://policy/harness" for r in res_list["result"]["resources"])
+
+    policy = handle_mcp_request({
+        "jsonrpc": "2.0", "id": 4, "method": "resources/read",
+        "params": {"uri": "pacs://policy/harness"},
+    })
+    assert "PACS++ Mini" in policy["result"]["contents"][0]["text"]
+
+    err = handle_mcp_request({"jsonrpc": "2.0", "id": 5, "method": "unknown/method"})
+    assert err["error"]["code"] == -32601
+
+
+# ── 7. Pillar 5 & 6: Orchestrator Parallel Fan-Out & Verification Retry ──
+
+def test_orchestrator_parallel_fanout_and_retry_loop():
+    from harness.tools import ToolRegistry, ToolSpec, ToolResult
+    from harness.orchestrator import AgenticOrchestrator
+
+    calls = []
+    reg = ToolRegistry()
+
+    def _kb(args):
+        calls.append(("search_medical_kb", args["query"]))
+        # First pass returns empty to verify runtime Context Grader triggers retry #1
+        if len(calls) == 1:
+            return ToolResult(tool="search_medical_kb", ok=True, hit_count=0, strong_hit=False)
+        return ToolResult(
+            tool="search_medical_kb",
+            ok=True,
+            hit_count=2,
+            strong_hit=True,
+            context_block="Bệnh cảm cúm do vi rút Influenza gây ra.",
+        )
+
+    def _rep(args):
+        calls.append(("search_reports_hybrid", args["query"]))
+        return ToolResult(tool="search_reports_hybrid", ok=True, hit_count=0, strong_hit=False)
+
+    reg.register(ToolSpec("search_medical_kb", "kb", {}, _kb))
+    reg.register(ToolSpec("search_reports_hybrid", "rep", {}, _rep))
+
+    orch = AgenticOrchestrator(registry=reg)
+    res = orch.run("BENH CAM CUM DO DAU")
+    assert res.route == "agent_knowledge"
+    assert res.retries == 1
+    assert res.context_grade == "strong"
+    assert "Influenza" in res.context
+
+
+def test_orchestrator_does_not_fabricate_nonexistent_patient():
+    from harness.tools import ToolRegistry, ToolSpec, ToolResult
+    from harness.orchestrator import AgenticOrchestrator
+
+    reg = ToolRegistry()
+    reg.register(ToolSpec(
+        "lookup_patient", "lp", {},
+        lambda args: ToolResult(tool="lookup_patient", ok=True, hit_count=0, strong_hit=False),
+    ))
+    orch = AgenticOrchestrator(registry=reg)
+    res = orch.run("Hồ sơ bệnh nhân ZZZ_KHONG_TON_TAI_999")
+    assert res.route == "agent_patient_lookup"
+    assert res.retries == 0
+    assert "Không tìm thấy bệnh nhân" in res.context
+

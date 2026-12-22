@@ -7,7 +7,7 @@ import base64
 import hashlib
 import logging
 import httpx
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from dotenv import load_dotenv, dotenv_values
@@ -96,18 +96,49 @@ async def auth_middleware(request, call_next):
 
 @app.get("/health")
 async def health():
+    from harness.tools import get_tool_registry
     active_model = (
         OPENROUTER_MODELS[0] if (USE_OPENROUTER and OPENROUTER_MODELS)
         else GROQ_MODEL if USE_GROQ
         else GEMINI_MODEL if USE_GEMINI
         else OLLAMA_MODEL
     )
+    reg = get_tool_registry()
     return {
         "status": "ok",
         "model": active_model,
-        "rag": "hybrid (vector+bm25+graph+pdf)",
+        "rag": "agentic-harness-7-pillar (memory+tools+mcp+graph+hybrid+verifier)",
+        "tools_registered": [s.name for s in reg.list_specs()],
         "circuit_breaker": get_circuit_status(),
     }
+
+
+@app.get("/api/harness/tools")
+async def list_harness_tools():
+    """List registered read-only clinical tools (MCP schema format)."""
+    from harness.tools import get_tool_registry
+    reg = get_tool_registry()
+    return {
+        "count": len(reg.list_specs()),
+        "tools": reg.list_mcp_tools(),
+    }
+
+
+@app.post("/mcp")
+async def mcp_endpoint(request: Request):
+    """JSON-RPC 2.0 Model Context Protocol endpoint (tools/list, tools/call, resources/read)."""
+    from harness.mcp_server import handle_mcp_request
+    try:
+        payload = await request.json()
+    except Exception:
+        return JSONResponse(
+            status_code=400,
+            content={"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}},
+        )
+    resp = handle_mcp_request(payload)
+    if resp is None:
+        return JSONResponse(status_code=204, content=None)
+    return resp
 
 # Include routers
 app.include_router(chat_router, prefix="/api/chat", tags=["Chat"])

@@ -218,6 +218,43 @@ def get_pipeline_logs_endpoint(
     }
 
 
+# ====================== GET /api/admin/harness-status ======================
+@router.get("/harness-status")
+def get_harness_status_endpoint(
+    current_user: User = Depends(AuthUtils.get_current_user),
+):
+    """GET /api/admin/harness-status — Full 7-Pillar AI Harness observability snapshot."""
+    _require_admin(current_user)
+
+    import os
+    import requests
+    from core.pipeline_logger import get_pipeline_stats, get_pipeline_logs as fetch_logs
+
+    stats = get_pipeline_stats()
+    recent_traces = fetch_logs(limit=25, action="rag_chat") + fetch_logs(limit=15, action="rag_ask")
+    recent_traces.sort(key=lambda x: x.get("created_at") or "", reverse=True)
+    recent_traces = recent_traces[:25]
+
+    chatbot_health = {}
+    chatbot_url = os.getenv("CHATBOT_INTERNAL_URL", "http://127.0.0.1:8001")
+    try:
+        resp = requests.get(f"{chatbot_url}/health", timeout=3)
+        if resp.status_code == 200:
+            chatbot_health = resp.json()
+    except Exception:
+        chatbot_health = {"status": "unreachable"}
+
+    return {
+        "status": chatbot_health.get("status", "unknown"),
+        "architecture": chatbot_health.get("rag", "agentic-harness-7-pillar"),
+        "active_model": chatbot_health.get("model"),
+        "tools_registered": chatbot_health.get("tools_registered", []),
+        "circuit_breaker": chatbot_health.get("circuit_breaker", {}),
+        "harness_stats": stats.get("harness_stats", {}),
+        "recent_traces": recent_traces,
+    }
+
+
 # ====================== POST /api/admin/run-migration ======================
 @router.post("/run-migration")
 def run_migration_endpoint(current_user: User = Depends(AuthUtils.get_current_user)):

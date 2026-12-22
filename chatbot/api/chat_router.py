@@ -18,7 +18,7 @@ if _REPO_ROOT not in sys.path:
 
 from shared.harness import HarnessTrace
 from utils.database import get_db, release_db
-from hybrid.context_cases import build_context
+from harness.orchestrator import get_orchestrator
 from hybrid.llm_stream import ask_llm_stream
 
 log = logging.getLogger(__name__)
@@ -147,21 +147,45 @@ async def send_message(sid: str, body: MessageRequest):
                 if conn_u is not None:
                     release_db(conn_u)
             
-            t_ret = time.perf_counter()
-            context, patients_data, studies = build_context(body.message)
-            retrieval_ms = trace.mark_stage("retrieval_ms", t_ret)
-            trace.meta["session_id"] = sid
-            trace.meta["patients_count"] = len(patients_data)
-            trace.meta["studies_count"] = len(studies)
-            trace.meta["context_chars"] = len(context)
+            orch = get_orchestrator().run(
+                body.message,
+                session_id=sid,
+                get_db_fn=get_db,
+                release_db_fn=release_db,
+            )
+            context = orch.context
+            patients_data = orch.patients
+            studies = orch.studies
+            for k, v in orch.stage_timings_ms.items():
+                trace.set_stage_ms(k, v)
+            retrieval_ms = orch.stage_timings_ms.get("retrieval_ms", 0)
+            trace.meta.update({
+                "session_id": sid,
+                "route": orch.route,
+                "tools_called": orch.tools_called,
+                "tool_timings_ms": orch.tool_timings_ms,
+                "retries": orch.retries,
+                "context_grade": orch.context_grade,
+                "memory_used": orch.memory_used,
+                "resolved_query": orch.resolved_query[:160] if orch.memory_used else None,
+                "patients_count": len(patients_data),
+                "studies_count": len(studies),
+                "context_chars": len(context),
+            })
             log.info(
-                f"[{trace.trace_id}] Query: {body.message[:50]} | Patients: {len(patients_data)} "
-                f"| Studies: {len(studies)} | retrieval={retrieval_ms}ms"
+                f"[{trace.trace_id}] Route={orch.route} | Tools={orch.tools_called} "
+                f"| Grade={orch.context_grade} Retries={orch.retries} Mem={orch.memory_used} "
+                f"| Patients={len(patients_data)} Studies={len(studies)} | retrieval={retrieval_ms}ms"
             )
             
             metadata = {
                 'type': 'metadata',
                 'trace_id': trace.trace_id,
+                'route': orch.route,
+                'tools_called': orch.tools_called,
+                'retries': orch.retries,
+                'memory_used': orch.memory_used,
+                'context_grade': orch.context_grade,
                 'retrieval_ms': retrieval_ms,
                 'studies': studies[:4],
                 'patients': [{
@@ -243,8 +267,8 @@ async def send_message(sid: str, body: MessageRequest):
                 log.warning(f"[{trace.trace_id}] [Validation] {format_validation_message(validation)}")
 
             trace.meta.update({
-                "route": "chat_hybrid",
                 "model": llm_telemetry.get("model", "unknown"),
+                "degraded_mode": bool(llm_telemetry.get("degraded_mode", False)),
                 "cb_skipped": llm_telemetry.get("cb_skipped", []),
                 "chunks_emitted": emitted_chunks,
                 "answer_chars": len(full),
@@ -260,6 +284,11 @@ async def send_message(sid: str, body: MessageRequest):
                 cur.execute("INSERT INTO chatbot_messages (conversation_id, role, content, metadata) VALUES (%s, 'assistant', %s, %s)",
                             (sid, full, json.dumps({
                                 'trace_id': trace.trace_id,
+                                'route': orch.route,
+                                'tools_called': orch.tools_called,
+                                'retries': orch.retries,
+                                'memory_used': orch.memory_used,
+                                'context_grade': orch.context_grade,
                                 'timings_ms': trace.stages_ms,
                                 'model': trace.meta.get('model'),
                                 'studies': studies,
@@ -276,7 +305,7 @@ async def send_message(sid: str, body: MessageRequest):
 
             trace.persist(get_db, release_db)
 
-            yield f"data: {json.dumps({'type': 'done', 'trace_id': trace.trace_id, 'timings_ms': trace.stages_ms, 'model': trace.meta.get('model'), 'validation_score': validation.score})}\n\n"
+            yield f"data: {json.dumps({'type': 'done', 'trace_id': trace.trace_id, 'route': orch.route, 'tools_called': orch.tools_called, 'retries': orch.retries, 'memory_used': orch.memory_used, 'context_grade': orch.context_grade, 'timings_ms': trace.stages_ms, 'model': trace.meta.get('model'), 'validation_score': validation.score})}\n\n"
         except Exception as e:
             trace.status = "failed"
             trace.error_message = str(e)[:300]

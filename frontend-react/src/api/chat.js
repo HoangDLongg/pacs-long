@@ -187,7 +187,7 @@ export async function sendMessage(
               onError(new Error(data.message || "Lỗi xử lý từ server"));
             } else if (data.type === "done" && onDone && !doneSignalled) {
               doneSignalled = true;
-              onDone();
+              onDone(data);
             }
           } catch (e) {
             console.warn("Failed to parse SSE data:", line, e);

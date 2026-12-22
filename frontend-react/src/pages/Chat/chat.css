@@ -422,6 +422,64 @@
   letter-spacing: 0.02em;
 }
 
+/* ── Agent Harness Trace Chip ────────────────────────────────────── */
+.chat-trace {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.chat-trace__toggle {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-size: 11px;
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+  text-align: left;
+}
+
+.chat-trace__toggle:hover {
+  color: var(--text-secondary);
+}
+
+.chat-trace__id {
+  color: var(--accent);
+}
+
+.chat-trace__tag {
+  padding: 0 5px;
+  border-radius: 3px;
+  background: var(--accent-subtle);
+  color: var(--accent);
+  font-size: 10px;
+}
+
+.chat-trace__ok {
+  color: var(--success, #22c55e);
+}
+
+.chat-trace__warn {
+  color: var(--warning, #f59e0b);
+}
+
+.chat-trace__details {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-overlay);
+  font-size: 11px;
+  font-family: var(--font-mono);
+  color: var(--text-secondary);
+  line-height: 1.5;
+  word-break: break-word;
+}
+
 /* ── Streaming Cursor ────────────────────────────────────────────── */
 .stream-cursor {
   display: inline-block;

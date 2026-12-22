@@ -69,6 +69,50 @@ const QUICK_ACTIONS = [
 
 // ── Sub-components ─────────────────────────────────────────────────
 
+function ChatTraceChip({ trace }) {
+  const [open, setOpen] = useState(false);
+  if (!trace || !trace.trace_id) return null;
+
+  const tools = Array.isArray(trace.tools_called) ? trace.tools_called : [];
+  const timings = trace.timings_ms || {};
+  const retMs = timings.retrieval_ms;
+  const ttftMs = timings.llm_ttft_ms;
+  const score = typeof trace.validation_score === "number" ? trace.validation_score : null;
+
+  return (
+    <div className="chat-trace">
+      <button
+        type="button"
+        className="chat-trace__toggle"
+        onClick={() => setOpen((v) => !v)}
+        title="Xem chi tiết Agent Harness Trace"
+      >
+        <span className="chat-trace__id">{trace.trace_id}</span>
+        {tools.length > 0 && <span>· {tools.join(", ")}</span>}
+        {trace.memory_used && <span className="chat-trace__tag">memory</span>}
+        {trace.retries > 0 && <span className="chat-trace__tag">retry×{trace.retries}</span>}
+        {retMs !== undefined && <span>· {retMs}ms</span>}
+        {score !== null && (
+          <span className={score >= 0.8 ? "chat-trace__ok" : "chat-trace__warn"}>
+            · {score >= 0.8 ? "✓" : "!"} {score.toFixed(1)}
+          </span>
+        )}
+      </button>
+      {open && (
+        <div className="chat-trace__details">
+          <div><strong>Route:</strong> {trace.route || "—"} | <strong>Grade:</strong> {trace.context_grade || "—"}</div>
+          <div><strong>Model:</strong> {trace.model || "—"}</div>
+          <div>
+            <strong>Timings:</strong>{" "}
+            {Object.entries(timings).map(([k, v]) => `${k}=${v}ms`).join(" · ") || "—"}
+            {ttftMs !== undefined ? "" : ""}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 const ChatMessage = memo(function ChatMessage({ message, isUser, isSystem }) {
   const avatarLabel = isUser ? "U" : "AI";
   const msgClass = isUser ? "user" : isSystem ? "system" : "assistant";
@@ -99,6 +143,9 @@ const ChatMessage = memo(function ChatMessage({ message, isUser, isSystem }) {
           <div className="chat-intent">
             <span className="intent-badge">{message.intent}</span>
           </div>
+        )}
+        {!isUser && !isSystem && !message.isLoading && message.trace && (
+          <ChatTraceChip trace={message.trace} />
         )}
       </div>
     </div>
@@ -353,11 +400,13 @@ export default function ChatPage() {
           intent: turn.intent,
           timestamp: turn.created_at,
         });
+        const turnMeta = turn.metadata && typeof turn.metadata === "object" ? turn.metadata : null;
         msgs.push({
           id: `assistant-${turn.id}`,
           content: turn.answer,
           isUser: false,
           intent: turn.intent,
+          trace: turnMeta?.trace_id ? turnMeta : null,
           timestamp: turn.created_at,
         });
       }
@@ -461,17 +510,27 @@ export default function ChatPage() {
     let streamDone = false;
     let lastFrameTime = 0;
     let carry = 1; // Paint first token immediately on next frame
+    let latestTrace = null;
 
-    const commitDisplayed = (content, stillLoading) => {
+    const commitDisplayed = (content, stillLoading, traceObj = null) => {
       setMessages((prev) => {
         const idx = prev.findIndex((m) => m.id === assistantMsgId);
         if (idx === -1) return prev;
         const curr = prev[idx];
-        if (curr.content === content && curr.isLoading === stillLoading) {
+        if (
+          curr.content === content &&
+          curr.isLoading === stillLoading &&
+          (!traceObj || curr.trace === traceObj)
+        ) {
           return prev;
         }
         const updated = [...prev];
-        updated[idx] = { ...curr, content, isLoading: stillLoading };
+        updated[idx] = {
+          ...curr,
+          content,
+          isLoading: stillLoading,
+          ...(traceObj ? { trace: traceObj } : {}),
+        };
         return updated;
       });
     };
@@ -485,7 +544,7 @@ export default function ChatPage() {
       const finalContent =
         rawContent || "Không có phản hồi từ hệ thống. Vui lòng thử lại.";
       displayedLen = finalContent.length;
-      commitDisplayed(finalContent, false);
+      commitDisplayed(finalContent, false, latestTrace);
       setIsLoading(false);
       loadSessions();
     };
@@ -545,14 +604,20 @@ export default function ChatPage() {
       onMetadata: (data) => {
         if (streamTokenRef.current !== myStreamToken) return;
         setStudies(data.studies?.length ? data.studies : []);
+        if (data.trace_id) {
+          latestTrace = { ...(latestTrace || {}), ...data };
+        }
       },
       onChunk: (chunk) => {
         if (streamTokenRef.current !== myStreamToken || !chunk) return;
         rawContent += chunk;
         ensureLoop();
       },
-      onDone: () => {
+      onDone: (doneData) => {
         if (streamTokenRef.current !== myStreamToken) return;
+        if (doneData && doneData.trace_id) {
+          latestTrace = { ...(latestTrace || {}), ...doneData };
+        }
         streamDone = true;
         if (document.hidden || displayedLen >= rawContent.length) {
           finishStream();

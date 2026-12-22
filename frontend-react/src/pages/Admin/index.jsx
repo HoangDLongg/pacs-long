@@ -998,11 +998,12 @@ export default function AdminPage() {
   const [logStats, setLogStats] = useState(null)
   const [loading, setLoading]   = useState(true)
   const [error, setError]       = useState(null)
-  const [tab, setTab]           = useState('database')  // 'database' | 'users' | 'logs' | 'import'
+  const [tab, setTab]           = useState('database')  // 'database' | 'harness' | 'users' | 'logs' | 'import'
   const [migrating, setMigrating] = useState(false)
   const [ocrEngine, setOcrEngine] = useState(null)
   const [ocrResult, setOcrResult] = useState(null)
   const [ocrLoading, setOcrLoading] = useState(false)
+  const [harness, setHarness]   = useState(null)
 
   useEffect(() => {
     Promise.all([
@@ -1011,14 +1012,16 @@ export default function AdminPage() {
       fetch('/api/admin/rag-pipeline', { headers: authHeaders() }).then(r => r.json()),
       fetch('/api/admin/pipeline-logs?limit=100', { headers: authHeaders() }).then(r => r.json()),
       fetch('/api/admin/ocr-engine', { headers: authHeaders() }).then(r => r.json()),
+      fetch('/api/admin/harness-status', { headers: authHeaders() }).then(r => r.json()).catch(() => null),
     ])
-      .then(([userData, sysData, pipeData, logData, ocrData]) => {
+      .then(([userData, sysData, pipeData, logData, ocrData, harnessData]) => {
         setUsers(userData.users || [])
         setSystem(sysData)
         setPipeline(pipeData)
         setLogs(logData.logs || [])
         setLogStats(logData.stats || {})
         setOcrEngine(ocrData)
+        setHarness(harnessData)
       })
       .catch(err => setError(err.message))
       .finally(() => setLoading(false))
@@ -1086,6 +1089,12 @@ export default function AdminPage() {
           Import PDF
         </button>
         <button
+          className={`tab-btn ${tab === 'harness' ? 'active' : ''}`}
+          onClick={() => setTab('harness')}
+        >
+          AI Harness
+        </button>
+        <button
           className={`tab-btn ${tab === 'logs' ? 'active' : ''}`}
           onClick={() => setTab('logs')}
         >
@@ -1133,6 +1142,129 @@ export default function AdminPage() {
 
       {/* ---- Tab Content ---- */}
       <div className="tab-content">
+
+        {/* Tab: AI Harness Observability */}
+        {tab === 'harness' && (
+          <>
+            <div className="section">
+              <h3>7-Pillar Medical Agentic RAG Harness</h3>
+              <div className="log-stats" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+                <span className="badge badge--success">1. Prompt & Guardrails</span>
+                <span className="badge badge--success">2. Session Memory</span>
+                <span className="badge badge--success">3. {(harness?.tools_registered || []).length || 6} Tools + MCP</span>
+                <span className="badge badge--success">4. Read-Only & gRPC Sandbox</span>
+                <span className="badge badge--success">5. Parallel Orchestrator</span>
+                <span className="badge badge--success">6. Grader/Retry + 156 Gate</span>
+                <span className="badge badge--success">7. Trace & Circuit Breaker</span>
+              </div>
+              {harness?.harness_stats && (
+                <div className="stat-grid" style={{ marginTop: 14 }}>
+                  <div className="stat-card">
+                    <div className="stat-card__value mono-data">{harness.harness_stats.rag_turns || 0}</div>
+                    <div className="stat-card__label">RAG Turns (7d)</div>
+                  </div>
+                  <div className="stat-card">
+                    <div className="stat-card__value mono-data">{harness.harness_stats.avg_retrieval_ms || 0}ms</div>
+                    <div className="stat-card__label">Avg Retrieval</div>
+                  </div>
+                  <div className="stat-card">
+                    <div className="stat-card__value mono-data">{harness.harness_stats.avg_ttft_ms || 0}ms</div>
+                    <div className="stat-card__label">Avg LLM TTFT</div>
+                  </div>
+                  <div className="stat-card">
+                    <div className="stat-card__value mono-data">{harness.harness_stats.refused_count || 0}</div>
+                    <div className="stat-card__label">Safety Refusals</div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="section">
+              <h3>Registered Read-Only Tools (MCP JSON-RPC 2.0)</h3>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+                {(harness?.tools_registered || []).map((t) => (
+                  <span key={t} className="badge mono-data">{t}</span>
+                ))}
+                {!(harness?.tools_registered || []).length && (
+                  <span style={{ color: 'var(--text-muted)' }}>Chatbot service unreachable</span>
+                )}
+              </div>
+            </div>
+
+            <div className="section">
+              <h3>LLM Circuit Breaker Status</h3>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Provider / Model</th>
+                    <th>State</th>
+                    <th>Success</th>
+                    <th>Failures</th>
+                    <th>Skipped</th>
+                    <th>Cooldown</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Object.entries(harness?.circuit_breaker || {}).map(([key, st]) => (
+                    <tr key={key}>
+                      <td className="mono-data">{key}</td>
+                      <td>
+                        <span className={`badge badge--${st.state === 'closed' ? 'success' : 'danger'}`}>
+                          {String(st.state || 'closed').toUpperCase()}
+                        </span>
+                      </td>
+                      <td className="mono-data">{st.total_successes}</td>
+                      <td className="mono-data">{st.total_failures}</td>
+                      <td className="mono-data">{st.total_skipped}</td>
+                      <td className="mono-data">{st.cooldown_remaining_s ? `${st.cooldown_remaining_s}s` : '—'}</td>
+                    </tr>
+                  ))}
+                  {Object.keys(harness?.circuit_breaker || {}).length === 0 && (
+                    <tr><td colSpan={6} style={{ color: 'var(--text-muted)' }}>Chưa có dữ liệu Circuit Breaker (tất cả model ở trạng thái CLOSED)</td></tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="section">
+              <h3>Recent Agentic Traces</h3>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Time</th>
+                    <th>Trace ID</th>
+                    <th>Route</th>
+                    <th>Query</th>
+                    <th>Tools / Grade</th>
+                    <th>Duration</th>
+                    <th>Model</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(harness?.recent_traces || []).map((tr, i) => {
+                    const d = tr.details || {}
+                    const toolsStr = Array.isArray(d.tools_called) ? d.tools_called.join(', ') : (d.intent || '—')
+                    return (
+                      <tr key={tr.id || i}>
+                        <td>{tr.created_at ? new Date(tr.created_at).toLocaleString() : '-'}</td>
+                        <td className="mono-data">{d.trace_id || '-'}</td>
+                        <td className="mono-data">{tr.file_type || d.route || '-'}</td>
+                        <td>{tr.filename || '-'}</td>
+                        <td className="mono-data">
+                          {toolsStr}
+                          {d.retries ? ` (retry×${d.retries})` : ''}
+                          {d.memory_used ? ' [mem]' : ''}
+                        </td>
+                        <td className="mono-data">{tr.duration_ms != null ? `${tr.duration_ms}ms` : '-'}</td>
+                        <td className="mono-data">{d.model || (d.refused ? 'refusal_guard' : '-')}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
 
         {/* Tab: Import PDF */}
         {tab === 'import' && <PdfImportTab />}
@@ -1213,8 +1345,13 @@ export default function AdminPage() {
                           {log.status}
                         </span>
                       </td>
-                      <td>{log.duration_ms ? `${log.duration_ms}ms` : '-'}</td>
-                      <td>{log.error_message || '-'}</td>
+                      <td>{log.duration_ms != null ? `${log.duration_ms}ms` : '-'}</td>
+                      <td className="mono-data">
+                        {log.error_message ||
+                          (log.details?.trace_id
+                            ? `${log.details.trace_id} | ${log.file_type || ''} | ${log.details.model || ''}`
+                            : '-')}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
