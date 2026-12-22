@@ -381,12 +381,29 @@ def _load_medical_synonyms() -> Dict[str, List[str]]:
     return _SYNONYMS_CACHE
 
 
+_VN_CHARS_RE = re.compile(
+    r"[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡ"
+    r"ùúụủũưừứựửữỳýỵỷỹđ]",
+    re.IGNORECASE,
+)
+
+
+def _is_vietnamese_term(s: str) -> bool:
+    """Return True if term contains Vietnamese diacritics or is a known Vietnamese phrase."""
+    if _VN_CHARS_RE.search(s):
+        return True
+    # Pure ASCII abbreviations / English terms ("lesion", "atelectasis", "tdmf", "vp") hurt VN e5-large
+    return False
+
+
 def rewrite(query: str, use_llm: bool = False, max_variants: int = 3) -> List[str]:
     """Expand a single query into synonym variants for multi-query RRF retrieval.
 
     Loads `config/medical_synonyms.json`, matches longest clinical phrases first
     (both canonical keys and reverse synonym lookup), and returns up to
     `max_variants` distinct queries starting with the original query.
+    For Vietnamese queries, filters out pure-English/abbreviation expansions that
+    degrade fine-tuned Vietnamese e5-large rankings.
     """
     q = (query or "").strip()
     if not q:
@@ -397,6 +414,7 @@ def rewrite(query: str, use_llm: bool = False, max_variants: int = 3) -> List[st
         return [q]
 
     q_lower = q.lower()
+    is_vn_query = _is_vietnamese_term(q_lower)
     variants: List[str] = [q]
     seen = {q_lower}
 
@@ -420,6 +438,8 @@ def rewrite(query: str, use_llm: bool = False, max_variants: int = 3) -> List[st
                 if len(variants) >= max_variants:
                     break
                 if rep == term or rep in q_lower:
+                    continue
+                if is_vn_query and not _is_vietnamese_term(rep):
                     continue
                 new_q = re.sub(
                     r'(?<!\w)' + re.escape(term) + r'(?!\w)',

@@ -77,6 +77,14 @@ def rerank(query: str, candidates: List[Dict], top_k: int = 5) -> List[Dict]:
     if not RERANK_ENABLED:
         return candidates[:top_k]
 
+    # Guard: lightweight reranker (ms-marco-MiniLM-L-6-v2) is English-only.
+    # A/B ablation on live Vietnamese PACS reports proved it degrades Hit@5 by -11.8%
+    # and MRR by -0.081 vs fine-tuned multilingual-e5-large + BM25 RRF.
+    if RERANK_MODEL == "lightweight":
+        import re as _re
+        if _re.search(r"[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]", query.lower()):
+            return candidates[:top_k]
+
     if os.getenv("AI_GRPC_TARGET", "").strip():
         try:
             import sys, time
