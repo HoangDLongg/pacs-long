@@ -221,6 +221,20 @@ async def ask_openrouter_stream(user_msg: str, model: str):
     """Stream response from OpenRouter API (reuses persistent HTTP/2 keepalive client)."""
     log.info(f"[OpenRouter] Starting {model}...")
     client = _get_or_client()
+    payload = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": user_msg},
+        ],
+        "max_tokens": 2048,
+        "temperature": 0.3,
+        "stream": True,
+    }
+    # Only disable reasoning on models that support it (glm / flint reject enabled=False with 400)
+    if not any(tag in model.lower() for tag in ("glm", "flint")):
+        payload["reasoning"] = {"enabled": False}
+
     async with client.stream(
         "POST",
         "https://openrouter.ai/api/v1/chat/completions",
@@ -230,17 +244,7 @@ async def ask_openrouter_stream(user_msg: str, model: str):
             "HTTP-Referer": "https://pacs.noace.dev",
             "X-Title": "PACS++ Mini",
         },
-        json={
-            "model": model,
-            "messages": [
-                {"role": "system", "content": SYSTEM_PROMPT},
-                {"role": "user", "content": user_msg},
-            ],
-            "max_tokens": 2048,
-            "temperature": 0.3,
-            "reasoning": {"enabled": False},
-            "stream": True,
-        },
+        json=payload,
     ) as resp:
         if resp.status_code != 200:
             body = (await resp.aread()).decode("utf-8", "ignore")
@@ -271,6 +275,27 @@ async def ask_openrouter_stream(user_msg: str, model: str):
         if chunk_count == 0:
             raise RuntimeError(f"OpenRouter {model} returned 0 text chunks")
         log.info(f"[OpenRouter] Done {model}, {chunk_count} chunks")
+
+
+def _extractive_fallback(question: str, context: str) -> str:
+    """Zero-single-point-failure grounded fallback when all LLM providers are tripped/rate-limited."""
+    clean_ctx = (context or "").strip()
+    if not clean_ctx or "(Không có dữ liệu PACS" in clean_ctx or "Không tìm thấy" in clean_ctx:
+        return (
+            "Hệ thống chưa có dữ liệu về nội dung này.\n\n"
+            "*(Ghi chú: Các model LLM đám mây hiện tạm chạm giới hạn quota; hệ thống đang phản hồi ở chế độ truy xuất trực tiếp.)*"
+        )
+    snippet = clean_ctx[:1500]
+    if len(clean_ctx) > 1500:
+        cut = snippet.rfind("\n")
+        if cut > 900:
+            snippet = snippet[:cut]
+        snippet += "\n..."
+    return (
+        "**Kết quả truy xuất trực tiếp từ dữ liệu PACS** "
+        "*(chế độ dự phòng khi LLM đám mây tạm hết quota)*:\n\n"
+        f"{snippet}"
+    )
 
 
 async def ask_llm_stream(question: str, context: str, telemetry: dict | None = None):
@@ -365,15 +390,31 @@ async def ask_llm_stream(question: str, context: str, telemetry: dict | None = N
                         await asyncio.sleep(1.5)
         log.error(f"[LLM] All Gemini models failed: {last_err}")
         if telemetry is not None:
-            telemetry["model"] = "fallback_unavailable"
+            telemetry["model"] = "extractive_fallback"
+            telemetry["degraded_mode"] = True
             telemetry["cb_skipped"] = list(skipped_models)
-        yield ("Xin lỗi, dịch vụ AI đang quá tải nên hệ thống chưa thể trả lời lúc này. "
-               "Vui lòng thử lại sau ít phút.")
+        yield _extractive_fallback(question, context)
         return
     
     log.info(f"[LLM] Using Ollama ({OLLAMA_MODEL})")
+    cb_ollama = f"ollama:{OLLAMA_MODEL}"
+    if LLM_CIRCUIT_BREAKER.is_open(cb_ollama):
+        if telemetry is not None:
+            telemetry["model"] = "extractive_fallback"
+            telemetry["degraded_mode"] = True
+            telemetry["cb_skipped"] = list(skipped_models) + [cb_ollama]
+        yield _extractive_fallback(question, context)
+        return
     if telemetry is not None:
-        telemetry["model"] = f"ollama:{OLLAMA_MODEL}"
+        telemetry["model"] = cb_ollama
         telemetry["cb_skipped"] = list(skipped_models)
-    async for chunk in ask_ollama_stream(question, context):
-        yield chunk
+    try:
+        async for chunk in ask_ollama_stream(question, context):
+            yield chunk
+        LLM_CIRCUIT_BREAKER.record_success(cb_ollama)
+    except Exception as e:
+        LLM_CIRCUIT_BREAKER.record_failure(cb_ollama, str(e))
+        if telemetry is not None:
+            telemetry["model"] = "extractive_fallback"
+            telemetry["degraded_mode"] = True
+        yield _extractive_fallback(question, context)
