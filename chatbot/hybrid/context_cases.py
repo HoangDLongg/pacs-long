@@ -378,6 +378,7 @@ def build_context(question: str) -> tuple:
                 pdf_parts,
                 pdf_results,
                 f"\n=== TÀI LIỆU / BÁO CÁO THAM KHẢO ({len(pdf_results)} kết quả) ===",
+                query=question,
             )
             if pq.patient_names or _is_patient_or_case_query(question):
                 # Cau hoi ve benh nhan / danh sach ca: GIU danh sach BN/ca chup len dau, tai lieu de sau
@@ -408,27 +409,6 @@ def build_context(question: str) -> tuple:
             studies.extend(graph_result.get('studies', []))
             route_sources.append("Graph")
 
-    rag_results = hybrid_search(search_query, top_k=15)
-    report_parts = []
-    if rag_results:
-        route_sources.append("Vector+BM25(reports)")
-        report_parts.append(f"\nKẾT QUẢ BÁO CÁO PACS ({len(rag_results)} báo cáo):")
-        for r in rag_results[:15]:
-            line = f"- {r['patient_name']} ({r['patient_code']}) - {r['study_date']} - {r['modality']}"
-            if r.get('findings'):
-                line += f"\n  Findings: {r['findings'][:300]}"
-            if r.get('conclusion'):
-                line += f"\n  Kết luận: {r['conclusion'][:200]}"
-            report_parts.append(line)
-            studies.append({
-                'study_id': r['study_id'], 'report_id': r['report_id'],
-                'patient_name': r['patient_name'], 'patient_code': r['patient_code'],
-                'study_date': str(r['study_date']), 'modality': r['modality'],
-                'body_part': r.get('body_part', ''), 'status': r.get('status', 'REPORTED'),
-                'conclusion': (r.get('conclusion') or '')[:200],
-                'score': r['score'],
-            })
-
     pdf_results = search_uploaded_docs(search_query, limit=3 if is_case_q else 6)
     pdf_parts = []
     if pdf_results:
@@ -437,7 +417,41 @@ def build_context(question: str) -> tuple:
             pdf_parts,
             pdf_results,
             f"TÀI LIỆU Y KHOA THAM KHẢO ({len(pdf_results)} kết quả):",
+            query=question,
         )
+
+    # Pure medical knowledge query answered strongly by medical articles:
+    # skip ~1s diagnostic_reports rerank & avoid attaching unrelated patient worklist cards.
+    from hybrid.pdf_search import PDFHybridRetriever
+    q_ascii = PDFHybridRetriever._strip_accents(question)
+    is_imaging_q = bool(PDFHybridRetriever._IMAGING_QUERY_RE.search(q_ascii))
+    has_strong_article = any(
+        not PDFHybridRetriever._doc_filename(r).startswith("vixray_")
+        and r.get("sparse_score", 0) >= 6.0
+        for r in (pdf_results or [])
+    )
+
+    report_parts = []
+    if is_case_q or is_imaging_q or not has_strong_article:
+        rag_results = hybrid_search(search_query, top_k=15)
+        if rag_results:
+            route_sources.append("Vector+BM25(reports)")
+            report_parts.append(f"\nKẾT QUẢ BÁO CÁO PACS ({len(rag_results)} báo cáo):")
+            for r in rag_results[:15]:
+                line = f"- {r['patient_name']} ({r['patient_code']}) - {r['study_date']} - {r['modality']}"
+                if r.get('findings'):
+                    line += f"\n  Findings: {r['findings'][:300]}"
+                if r.get('conclusion'):
+                    line += f"\n  Kết luận: {r['conclusion'][:200]}"
+                report_parts.append(line)
+                studies.append({
+                    'study_id': r['study_id'], 'report_id': r['report_id'],
+                    'patient_name': r['patient_name'], 'patient_code': r['patient_code'],
+                    'study_date': str(r['study_date']), 'modality': r['modality'],
+                    'body_part': r.get('body_part', ''), 'status': r.get('status', 'REPORTED'),
+                    'conclusion': (r.get('conclusion') or '')[:200],
+                    'score': r['score'],
+                })
 
     if is_case_q:
         context_parts.extend(report_parts)
