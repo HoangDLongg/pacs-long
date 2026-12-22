@@ -90,21 +90,62 @@ def _load_medical_vocab() -> Dict[str, str]:
 
 
 def _build_corpus_dict() -> Dict[str, str]:
-    """Build dictionary ascii→diacritics từ corpus báo cáo y tế.
+    """Build dictionary ascii→diacritics từ corpus báo cáo & kiến thức y tế.
 
-    Mỗi từ ascii map tới từ có dấu xuất hiện nhiều nhất trong corpus.
+    Hỗ trợ chạy cả từ backend-v2 (database.connection) lẫn chatbot slim venv
+    (utils.database hoặc psycopg2 trực tiếp).
     """
+    conn = None
+    release_fn = None
     try:
-        from database.connection import get_connection, release_connection
         from psycopg2.extras import RealDictCursor
         from collections import Counter
 
-        conn = get_connection()
+        try:
+            from database.connection import get_connection, release_connection
+            conn = get_connection()
+            release_fn = release_connection
+        except Exception:
+            try:
+                from utils.database import get_db, release_db
+                conn = get_db()
+                release_fn = release_db
+            except Exception:
+                import psycopg2
+                conn = psycopg2.connect(
+                    host=os.getenv("DB_HOST", "localhost"),
+                    port=os.getenv("DB_PORT", "5432"),
+                    database=os.getenv("DB_NAME", "pacs_db"),
+                    user=os.getenv("DB_USER", "pacs_user"),
+                    password=os.getenv("DB_PASSWORD", ""),
+                )
+                release_fn = lambda c: c.close()
+
         cur = conn.cursor(cursor_factory=RealDictCursor)
-        cur.execute("SELECT findings, conclusion FROM diagnostic_reports")
-        rows = cur.fetchall()
+        texts: List[str] = []
+
+        try:
+            cur.execute("SELECT findings, conclusion FROM diagnostic_reports")
+            for r in cur.fetchall():
+                if r.get("findings"):
+                    texts.append(r["findings"])
+                if r.get("conclusion"):
+                    texts.append(r["conclusion"])
+        except Exception:
+            conn.rollback()
+
+        try:
+            cur.execute(
+                "SELECT content FROM chatbot_embeddings "
+                "WHERE source IN ('upload', 'report') LIMIT 6000"
+            )
+            for r in cur.fetchall():
+                if r.get("content"):
+                    texts.append(r["content"])
+        except Exception:
+            conn.rollback()
+
         cur.close()
-        release_connection(conn)
 
         word_freq: Dict[str, Counter] = {}
         word_re = re.compile(
@@ -113,30 +154,36 @@ def _build_corpus_dict() -> Dict[str, str]:
             r"ỒỐỘỔỖƠỜỚỢỞỠÙÚỤỦŨƯỪỨỰỬỮỲÝỴỶỸĐ]+"
         )
 
-        for r in rows:
-            for field in ["findings", "conclusion"]:
-                text = r.get(field) or ""
-                for t in word_re.findall(text):
-                    w = t.lower()
-                    if len(w) < 2:
-                        continue
-                    nfd = unicodedata.normalize("NFD", w)
-                    ascii_key = _COMBINING_RE.sub("", nfd).replace("đ", "d")
-                    if ascii_key != w:
-                        if ascii_key not in word_freq:
-                            word_freq[ascii_key] = Counter()
-                        word_freq[ascii_key][w] += 1
+        for text in texts:
+            for t in word_re.findall(text):
+                w = t.lower()
+                if len(w) < 2:
+                    continue
+                nfd = unicodedata.normalize("NFD", w)
+                ascii_key = _COMBINING_RE.sub("", nfd).replace("đ", "d")
+                if ascii_key not in word_freq:
+                    word_freq[ascii_key] = Counter()
+                # Count BOTH accented and unaccented forms so genuine unaccented
+                # Vietnamese words (e.g. 'do', 'ho', 'da', 'nam') stay unaccented.
+                word_freq[ascii_key][w] += 1
 
         result = {}
         for ascii_key, counter in word_freq.items():
-            best_word, _ = counter.most_common(1)[0]
-            result[ascii_key] = best_word
+            best_word, best_cnt = counter.most_common(1)[0]
+            if best_word != ascii_key and best_cnt >= 2:
+                result[ascii_key] = best_word
 
-        logger.info(f"[Diacritics] Corpus dict: {len(result)} word mappings")
+        logger.info(f"[Diacritics] Corpus dict: {len(result)} word mappings (from {len(texts)} docs)")
         return result
     except Exception as e:
         logger.warning(f"[Diacritics] Failed to build corpus dict: {e}")
         return {}
+    finally:
+        if conn is not None and release_fn is not None:
+            try:
+                release_fn(conn)
+            except Exception:
+                pass
 
 
 def _build_diacritics_dict() -> Dict[str, str]:
@@ -239,7 +286,7 @@ def restore_diacritics(text: str) -> str:
 
     text_lower = text.lower()
 
-    # Tier 1: Multi-word phrase matching (longer phrases first)
+    # Tier 1: Multi-word phrase matching (longer phrases first, word-boundary safe)
     result_text = text_lower
     phrase_keys = sorted(
         [k for k in _DIACRITICS_DICT if " " in k],
@@ -247,7 +294,11 @@ def restore_diacritics(text: str) -> str:
     )
     for phrase in phrase_keys:
         if phrase in result_text:
-            result_text = result_text.replace(phrase, _DIACRITICS_DICT[phrase])
+            result_text = re.sub(
+                r"(?<!\w)" + re.escape(phrase) + r"(?!\w)",
+                _DIACRITICS_DICT[phrase],
+                result_text,
+            )
 
     # Tier 2: Single-word matching for remaining ASCII words
     words = result_text.split()

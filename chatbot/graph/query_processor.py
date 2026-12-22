@@ -128,8 +128,13 @@ BODY_PART_DICT = [
     ('chest', 'CHEST'),
     ('phổi', 'CHEST'),
     ('não', 'HEAD'),
+    ('sọ não', 'HEAD'),
+    ('vùng đầu', 'HEAD'),
+    ('chụp đầu', 'HEAD'),
     ('đầu', 'HEAD'),
     ('brain', 'HEAD'),
+    ('nhu mô gan', 'ABDOMEN'),
+    ('chụp gan', 'ABDOMEN'),
     ('gan', 'ABDOMEN'),
     ('bụng', 'ABDOMEN'),
     ('abdomen', 'ABDOMEN'),
@@ -142,8 +147,12 @@ BODY_PART_DICT = [
     ('chân', 'EXTREMITY'),
     ('đầu gối', 'EXTREMITY'),
     ('vai', 'EXTREMITY'),
+    ('vùng cổ', 'NECK'),
+    ('chụp cổ', 'NECK'),
     ('cổ', 'NECK'),
     ('neck', 'NECK'),
+    ('bệnh tim', 'CHEST'),
+    ('chụp tim', 'CHEST'),
     ('tim', 'CHEST'),
     ('heart', 'CHEST'),
     ('đại tràng', 'ABDOMEN'),
@@ -151,6 +160,10 @@ BODY_PART_DICT = [
     ('bàng quang', 'PELVIS'),
     ('tử cung', 'PELVIS'),
 ]
+
+# Single-word unaccented Vietnamese homographs that collide with common words
+# (dau: đau/đâu/đầu, co: có/cơ/cổ, tim: tìm/tim, gan: gần/gan, tay/chan)
+_AMBIGUOUS_UNACCENTED_BODY_PARTS = {'dau', 'co', 'tim', 'gan', 'tay', 'chan'}
 
 
 # ── Modality Dictionary ─────────────────────────────────
@@ -212,7 +225,9 @@ def process_query(query: str) -> ProcessedQuery:
     pq.diseases = _extract_from_dict(text, DISEASE_DICT)
     
     # 3. Extract body parts
-    pq.body_parts = _extract_from_dict(text, BODY_PART_DICT)
+    pq.body_parts = _extract_from_dict(
+        text, BODY_PART_DICT, ambiguous_unaccented=_AMBIGUOUS_UNACCENTED_BODY_PARTS
+    )
     
     # 4. Extract modalities
     pq.modalities = _extract_modality(text)
@@ -245,7 +260,11 @@ def _extract_intent(text: str) -> str:
     return 'search'
 
 
-def _extract_from_dict(text: str, dictionary: list) -> List[str]:
+def _extract_from_dict(
+    text: str,
+    dictionary: list,
+    ambiguous_unaccented: Optional[set] = None,
+) -> List[str]:
     """Extract entities from dictionary, longest match first (supports unaccented Vietnamese queries)."""
     found = []
     text_no_acc = _strip_accents(text)
@@ -256,9 +275,14 @@ def _extract_from_dict(text: str, dictionary: list) -> List[str]:
         if normalized in found:
             continue
         if pattern in text:
+            # Guard short ASCII words like 'tim'/'gan' from matching 'tìm'/'gần' only when unaccented
+            if is_unaccented and ambiguous_unaccented and pattern in ambiguous_unaccented:
+                continue
             found.append(normalized)
         elif is_unaccented:
             pat_no_acc = _strip_accents(pattern)
+            if ambiguous_unaccented and pat_no_acc in ambiguous_unaccented:
+                continue
             if len(pat_no_acc) > 4 and pat_no_acc in text_no_acc:
                 found.append(normalized)
             elif len(pat_no_acc) <= 4 and re.search(r'\b' + re.escape(pat_no_acc) + r'\b', text_no_acc):

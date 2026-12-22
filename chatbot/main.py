@@ -112,14 +112,19 @@ if __name__ == "__main__":
     import uvicorn
     init_db()
     
-    # Preload models & BM25 index so first user query has zero cold-start
+    # Preload models, BM25 index & diacritics dict so first user query has zero cold-start
     get_embedding_model()
     get_knowledge_graph()
     try:
-        from hybrid.pdf_search import _pdf_searcher
-        _pdf_searcher.build_index()
+        from hybrid.pdf_search import _pdf_retriever
+        _pdf_retriever.build_index()
     except Exception as e:
         log.warning(f"BM25 preload skipped: {e}")
+    try:
+        from core.embeddings import restore_diacritics
+        restore_diacritics("benh cam cum")
+    except Exception as e:
+        log.warning(f"Diacritics dict preload skipped: {e}")
     
     # Check Ollama
     try:

@@ -1,6 +1,8 @@
 import re
 import math
+import json
 import logging
+import unicodedata
 from typing import List, Dict, Optional
 import numpy as np
 
@@ -27,17 +29,47 @@ class PDFHybridRetriever:
     def __init__(self):
         self.bm25_index = None
         self.corpus = []
-        self.stopwords = {'là', 'của', 'và', 'có', 'được', 'trong', 'những',
-                          'gì', 'bao', 'gồm', 'như', 'thế', 'nào', 'cho', 'này',
-                          'đó', 'với', 'các', 'một', 'để', 'theo', 'khi', 'từ'}
+        raw_stopwords = {
+            'là', 'của', 'và', 'có', 'được', 'trong', 'những',
+            'gì', 'bao', 'gồm', 'như', 'thế', 'nào', 'cho', 'này',
+            'đó', 'do', 'với', 'các', 'một', 'để', 'theo', 'khi', 'từ',
+            'tại', 'sao', 'vì', 'về', 'bị', 'cũng', 'hay', 'hoặc',
+        }
+        self.stopwords = {self._strip_accents(w) for w in raw_stopwords}
+
+    @staticmethod
+    def _strip_accents(text: str) -> str:
+        if not text:
+            return ""
+        text = unicodedata.normalize("NFC", text).lower()
+        text = text.replace("đ", "d")
+        return "".join(
+            c for c in unicodedata.normalize("NFD", text)
+            if unicodedata.category(c) != "Mn"
+        )
 
     def _tokenize(self, text: str) -> List[str]:
         if not text:
             return []
-        text = text.lower()
-        text = re.sub(r'[^\w\sàáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]', ' ', text)
+        text = self._strip_accents(text)
+        text = re.sub(r'[^a-z0-9\s]', ' ', text)
         tokens = text.split()
         return [t for t in tokens if t not in self.stopwords and len(t) > 1]
+
+    @staticmethod
+    def _filename_text(metadata) -> str:
+        if not metadata:
+            return ""
+        if isinstance(metadata, str):
+            try:
+                metadata = json.loads(metadata)
+            except Exception:
+                return ""
+        fn = (metadata.get("filename") or "") if isinstance(metadata, dict) else ""
+        if not fn:
+            return ""
+        stem = re.sub(r'\.[a-z0-9]{1,5}$', '', fn.lower())
+        return re.sub(r'[-_]+', ' ', stem)
 
     def build_index(self):
         """Khởi tạo hoặc cập nhật BM25 Index từ chatbot_embeddings."""
@@ -56,7 +88,10 @@ class PDFHybridRetriever:
             for row in rows:
                 doc = dict(row)
                 self.corpus.append(doc)
-                tokenized_corpus.append(self._tokenize(doc.get('content', '')))
+                fname_txt = self._filename_text(doc.get('metadata'))
+                # Include title/filename stem (2x weight) so disease-name queries match immediately
+                full_text = f"{fname_txt} {fname_txt} {doc.get('content', '')}" if fname_txt else doc.get('content', '')
+                tokenized_corpus.append(self._tokenize(full_text))
             
             if BM25Okapi and tokenized_corpus:
                 self.bm25_index = BM25Okapi(tokenized_corpus)
