@@ -112,9 +112,14 @@ if __name__ == "__main__":
     import uvicorn
     init_db()
     
-    # Preload models
+    # Preload models & BM25 index so first user query has zero cold-start
     get_embedding_model()
     get_knowledge_graph()
+    try:
+        from hybrid.pdf_search import _pdf_searcher
+        _pdf_searcher.build_index()
+    except Exception as e:
+        log.warning(f"BM25 preload skipped: {e}")
     
     # Check Ollama
     try:

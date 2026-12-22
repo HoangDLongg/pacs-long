@@ -273,17 +273,7 @@ def build_context(question: str) -> tuple:
     if has_entities(pq):
         sources = []
         pdf_results = []
-
-        if pq.patient_names:
-            for name in pq.patient_names:
-                uploaded = search_uploaded_docs(name, limit=5)
-                if uploaded:
-                    pdf_results.extend(uploaded)
-        else:
-            is_case_q = _is_patient_or_case_query(question)
-            pdf_results = search_uploaded_docs(question, limit=3 if is_case_q else 6)
-        if pdf_results:
-            sources.append("Vector(PDF)")
+        is_case_q = _is_patient_or_case_query(question)
 
         if pq.patient_names:
             for name in pq.patient_names:
@@ -312,6 +302,19 @@ def build_context(question: str) -> tuple:
                 context_parts.append(result['context'])
                 studies.extend(result.get('studies', []))
             sources.append("Graph")
+
+        # Skip heavy 23k-chunk PDF vector scan if this is a patient/case query already answered by SQL/Graph
+        need_pdf = not ((pq.patient_names or is_case_q) and context_parts)
+        if need_pdf:
+            if pq.patient_names:
+                for name in pq.patient_names:
+                    uploaded = search_uploaded_docs(name, limit=5)
+                    if uploaded:
+                        pdf_results.extend(uploaded)
+            else:
+                pdf_results = search_uploaded_docs(question, limit=5)
+            if pdf_results:
+                sources.append("Vector(PDF)")
 
         # SQL body_part + abnormal
         if pq.body_parts:

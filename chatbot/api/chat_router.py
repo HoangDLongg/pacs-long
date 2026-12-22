@@ -125,15 +125,18 @@ async def delete_session(sid: str):
 async def send_message(sid: str, body: MessageRequest):
     async def generate():
         try:
+            conn_u = None
             try:
-                conn = get_db()
-                cur = conn.cursor()
+                conn_u = get_db()
+                cur = conn_u.cursor()
                 cur.execute("INSERT INTO chatbot_messages (conversation_id, role, content) VALUES (%s, 'user', %s)", (sid, body.message))
-                conn.commit()
+                conn_u.commit()
                 cur.close()
-                release_db(conn)
             except Exception:
                 pass
+            finally:
+                if conn_u is not None:
+                    release_db(conn_u)
             
             context, patients_data, studies = build_context(body.message)
             log.info(f"Query: {body.message[:50]} | Patients: {len(patients_data)} | Studies: {len(studies)}")
@@ -151,40 +154,79 @@ async def send_message(sid: str, body: MessageRequest):
             }
             yield f"data: {json.dumps(metadata, default=str)}\n\n"
             
-            raw_response = ""
+            # Real-time streaming with on-the-fly <think>...</think> stripping
+            full_parts = []
+            in_think = False
+            pending = ""
             async for chunk in ask_llm_stream(body.message, context):
-                raw_response += chunk
-            
-            # Strip all <think>...</think> blocks
-            full = re.sub(r'<think>.*?</think>', '', raw_response, flags=re.DOTALL).strip()
-            
-            chunk_size = 20
-            for i in range(0, len(full), chunk_size):
-                yield f"data: {json.dumps({'type': 'chunk', 'content': full[i:i+chunk_size]})}\n\n"
-            
+                pending += chunk
+                while pending:
+                    if in_think:
+                        end_idx = pending.find("</think>")
+                        if end_idx != -1:
+                            pending = pending[end_idx + len("</think>"):]
+                            in_think = False
+                        else:
+                            pending = pending[-8:]
+                            break
+                    else:
+                        start_idx = pending.find("<think>")
+                        if start_idx != -1:
+                            emit = pending[:start_idx]
+                            if emit:
+                                full_parts.append(emit)
+                                yield f"data: {json.dumps({'type': 'chunk', 'content': emit})}\n\n"
+                            pending = pending[start_idx + len("<think>"):]
+                            in_think = True
+                        else:
+                            hold = 0
+                            for k in range(1, min(7, len(pending) + 1)):
+                                if "<think>".startswith(pending[-k:]):
+                                    hold = k
+                                    break
+                            emit = pending[:-hold] if hold else pending
+                            pending = pending[-hold:] if hold else ""
+                            if emit:
+                                full_parts.append(emit)
+                                yield f"data: {json.dumps({'type': 'chunk', 'content': emit})}\n\n"
+                            break
+
+            if pending and not in_think:
+                full_parts.append(pending)
+                yield f"data: {json.dumps({'type': 'chunk', 'content': pending})}\n\n"
+
+            full = "".join(full_parts).strip()
+
             from graph.answer_validator import validate_answer, format_validation_message
             validation = validate_answer(body.message, full, context)
             if not validation.is_valid or validation.issues:
                 log.warning(f"[Validation] {format_validation_message(validation)}")
-            
+
+            conn_a = None
             try:
-                conn = get_db()
-                cur = conn.cursor()
+                conn_a = get_db()
+                cur = conn_a.cursor()
                 cur.execute("INSERT INTO chatbot_messages (conversation_id, role, content, metadata) VALUES (%s, 'assistant', %s, %s)",
                             (sid, full, json.dumps({
-                                'studies': studies, 
+                                'studies': studies,
                                 'patients': patients_data,
                                 'validation_score': validation.score,
                             }, default=str)))
-                conn.commit()
+                conn_a.commit()
                 cur.close()
-                release_db(conn)
             except Exception:
                 pass
-            
+            finally:
+                if conn_a is not None:
+                    release_db(conn_a)
+
             yield f"data: {json.dumps({'type': 'done'})}\n\n"
         except Exception as e:
             log.error(f"Error: {e}")
             yield f"data: {json.dumps({'type': 'error', 'message': str(e)})}\n\n"
-    
-    return StreamingResponse(generate(), media_type="text/event-stream")
+
+    return StreamingResponse(
+        generate(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )

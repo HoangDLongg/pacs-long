@@ -186,71 +186,84 @@ async def ask_groq_stream(user_msg: str):
         yield f"Lỗi: {e}"
 
 
+_OR_CLIENT: httpx.AsyncClient | None = None
+
+
+def _get_or_client() -> httpx.AsyncClient:
+    global _OR_CLIENT
+    if _OR_CLIENT is None or _OR_CLIENT.is_closed:
+        _OR_CLIENT = httpx.AsyncClient(
+            timeout=httpx.Timeout(60.0, connect=10.0, read=35.0),
+            limits=httpx.Limits(max_keepalive_connections=10, max_connections=20),
+        )
+    return _OR_CLIENT
+
+
 async def ask_openrouter_stream(user_msg: str, model: str):
-    """Stream response from OpenRouter API."""
+    """Stream response from OpenRouter API (reuses persistent HTTP/2 keepalive client)."""
     log.info(f"[OpenRouter] Starting {model}...")
-    async with httpx.AsyncClient(timeout=httpx.Timeout(60.0, connect=10.0, read=35.0)) as client:
-        async with client.stream(
-            "POST",
-            "https://openrouter.ai/api/v1/chat/completions",
-            headers={
-                "Authorization": f"Bearer {OPENROUTER_API_KEY}",
-                "Content-Type": "application/json",
-                "HTTP-Referer": "https://pacs.noace.dev",
-                "X-Title": "PACS++ Mini",
-            },
-            json={
-                "model": model,
-                "messages": [
-                    {"role": "system", "content": SYSTEM_PROMPT},
-                    {"role": "user", "content": user_msg},
-                ],
-                "max_tokens": 4096,
-                "temperature": 0.3,
-                "reasoning": {"effort": "low"},
-                "stream": True,
-            },
-        ) as resp:
-            if resp.status_code != 200:
-                body = (await resp.aread()).decode("utf-8", "ignore")
-                raise RuntimeError(f"OpenRouter {resp.status_code}: {body[:200]}")
+    client = _get_or_client()
+    async with client.stream(
+        "POST",
+        "https://openrouter.ai/api/v1/chat/completions",
+        headers={
+            "Authorization": f"Bearer {OPENROUTER_API_KEY}",
+            "Content-Type": "application/json",
+            "HTTP-Referer": "https://pacs.noace.dev",
+            "X-Title": "PACS++ Mini",
+        },
+        json={
+            "model": model,
+            "messages": [
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": user_msg},
+            ],
+            "max_tokens": 2048,
+            "temperature": 0.3,
+            "reasoning": {"enabled": False},
+            "stream": True,
+        },
+    ) as resp:
+        if resp.status_code != 200:
+            body = (await resp.aread()).decode("utf-8", "ignore")
+            raise RuntimeError(f"OpenRouter {resp.status_code}: {body[:200]}")
 
-            chunk_count = 0
-            async for line in resp.aiter_lines():
-                if not line.startswith("data: "):
+        chunk_count = 0
+        async for line in resp.aiter_lines():
+            if not line.startswith("data: "):
+                continue
+            data_str = line[6:].strip()
+            if data_str == "[DONE]":
+                break
+            try:
+                data = json.loads(data_str)
+                if "error" in data:
+                    raise RuntimeError(f"OpenRouter stream error: {data['error']}")
+                choices = data.get("choices") or []
+                if not choices:
                     continue
-                data_str = line[6:].strip()
-                if data_str == "[DONE]":
-                    break
-                try:
-                    data = json.loads(data_str)
-                    if "error" in data:
-                        raise RuntimeError(f"OpenRouter stream error: {data['error']}")
-                    choices = data.get("choices") or []
-                    if not choices:
-                        continue
-                    delta = choices[0].get("delta") or {}
-                    content = delta.get("content") or ""
-                    if content:
-                        chunk_count += 1
-                        yield content
-                except json.JSONDecodeError:
-                    continue
+                delta = choices[0].get("delta") or {}
+                content = delta.get("content") or ""
+                if content:
+                    chunk_count += 1
+                    yield content
+            except json.JSONDecodeError:
+                continue
 
-            if chunk_count == 0:
-                raise RuntimeError(f"OpenRouter {model} returned 0 text chunks")
-            log.info(f"[OpenRouter] Done {model}, {chunk_count} chunks")
+        if chunk_count == 0:
+            raise RuntimeError(f"OpenRouter {model} returned 0 text chunks")
+        log.info(f"[OpenRouter] Done {model}, {chunk_count} chunks")
 
 
 async def ask_llm_stream(question: str, context: str):
     """Main LLM entry point - uses OpenRouter > Groq > Gemini > Ollama."""
-    # Truncate context
-    if len(context) > 10000:
-        cut = context[:10000].rfind('\n')
-        if cut > 7500:
+    # Truncate context (keep compact for fast LLM prefill)
+    if len(context) > 5000:
+        cut = context[:5000].rfind('\n')
+        if cut > 3500:
             context = context[:cut] + "\n...(đã cắt bớt)"
         else:
-            context = context[:10000] + "\n...(đã cắt bớt)"
+            context = context[:5000] + "\n...(đã cắt bớt)"
     
     user_msg = f"=== DỮ LIỆU PACS ===\n{context}\n===\n\nCâu hỏi: {question}"
 
