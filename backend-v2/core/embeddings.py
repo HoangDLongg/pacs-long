@@ -10,7 +10,9 @@ Pattern adapted from project 6803_RAG (hybrid_retriever.py)
 """
 
 import logging
+import os
 import re
+import sys
 import unicodedata
 from typing import List, Dict, Optional
 
@@ -344,6 +346,16 @@ class EmbeddingModel:
         return cls._model
 
     @classmethod
+    def _grpc_client(cls):
+        if not os.getenv("AI_GRPC_TARGET", "").strip():
+            return None
+        repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+        if repo_root not in sys.path:
+            sys.path.insert(0, repo_root)
+        from shared import ai_grpc_client
+        return ai_grpc_client
+
+    @classmethod
     def encode(cls, text: str) -> Optional[list]:
         """
         Encode text → dense vector 1024 chiều
@@ -352,6 +364,10 @@ class EmbeddingModel:
         """
         if not text or not text.strip():
             return None
+
+        grpc_cli = cls._grpc_client()
+        if grpc_cli is not None:
+            return grpc_cli.embed_text(text.strip(), prefix="passage")
 
         model = cls.get_model()
         # Prefix "passage: " cho document embedding (theo e5 spec)
@@ -375,6 +391,10 @@ class EmbeddingModel:
         # Restore diacritics cho query không dấu
         text = restore_diacritics(text.strip())
 
+        grpc_cli = cls._grpc_client()
+        if grpc_cli is not None:
+            return grpc_cli.embed_text(text, prefix="query")
+
         model = cls.get_model()
         prefixed = f"query: {text}"
         vector = model.encode([prefixed], normalize_embeddings=True)[0].tolist()
@@ -385,6 +405,10 @@ class EmbeddingModel:
         """Encode nhiều documents cùng lúc (nhanh hơn encode từng cái)"""
         if not texts:
             return []
+
+        grpc_cli = cls._grpc_client()
+        if grpc_cli is not None:
+            return grpc_cli.embed_batch(texts, prefix="passage")
 
         model = cls.get_model()
         # Prefix "passage: " cho tất cả documents

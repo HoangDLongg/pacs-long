@@ -38,13 +38,12 @@ class AIBatchRequest(BaseModel):
 # ── Background Task: Run AI Analysis ──────────────────────
 
 def run_ai_analysis_task(study_id: int, force: bool = False):
-    """Background task to run AI analysis on a study"""
+    """Background task to run AI analysis on a study (via gRPC ai-worker if configured)."""
+    conn = None
     try:
-        from core.ai_analysis import analyze_dicom_series, store_ai_results, get_ai_results_for_patient
-        
         conn = get_connection()
         cur = conn.cursor()
-        
+
         # Get study info
         cur.execute("""
             SELECT s.id, s.orthanc_id, s.modality,
@@ -53,46 +52,81 @@ def run_ai_analysis_task(study_id: int, force: bool = False):
             JOIN patients p ON s.patient_id = p.id
             WHERE s.id = %s
         """, (study_id,))
-        
+
         row = cur.fetchone()
         if not row:
             logger.error(f"Study {study_id} not found")
-            release_connection(conn)
+            cur.close()
             return
-        
+
         study_id_val, orthanc_id, modality, patient_id, patient_name = row
         logger.info(f"[AI] Processing study {study_id}: {patient_name} ({modality})")
-        
+
         # Check existing results
         if not force:
             cur.execute("SELECT id FROM ai_analysis WHERE study_id = %s", (study_id,))
             if cur.fetchone():
                 logger.info(f"[AI] Study {study_id} already analyzed, skipping")
-                release_connection(conn)
+                cur.close()
                 return
-        
+
         if not orthanc_id:
             logger.warning(f"[AI] Study {study_id} has no Orthanc ID")
-            release_connection(conn)
+            cur.close()
             return
-        
+
+        if os.getenv("AI_GRPC_TARGET", "").strip():
+            repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+            if repo_root not in sys.path:
+                sys.path.insert(0, repo_root)
+            from shared import ai_grpc_client
+
+            res = ai_grpc_client.analyze_study(study_id, orthanc_id, max_slices=5)
+            if res.get("error"):
+                logger.error(f"[AI-gRPC] Study {study_id} failed: {res['error']}")
+                cur.close()
+                return
+
+            findings = res.get("findings", [])
+            predictions = res.get("predictions", {})
+            confidence = float(res.get("confidence", 0.0))
+            model_version = res.get("model_version") or "densenet121-res224-all"
+
+            if force:
+                cur.execute("DELETE FROM ai_analysis WHERE study_id = %s", (study_id,))
+            cur.execute("""
+                INSERT INTO ai_analysis
+                (patient_id, study_id, findings, predictions, confidence, model_version, analyzed_at)
+                VALUES (%s, %s, %s, %s, %s, %s, NOW())
+            """, (
+                patient_id, study_id,
+                json.dumps(findings), json.dumps(predictions),
+                confidence, model_version,
+            ))
+            conn.commit()
+            logger.info(f"[AI-gRPC] Study {study_id}: {len(findings)} findings, max={confidence:.1%}, {res.get('latency_ms', 0):.0f}ms")
+            cur.close()
+            return
+
+        from core.ai_analysis import analyze_dicom_series, store_ai_results
+
         # Get DICOM instances from Orthanc
         try:
             instances = OrthancClient.get_study_instances(orthanc_id)
         except Exception as e:
             logger.error(f"[AI] Error getting instances for study {study_id}: {e}")
-            release_connection(conn)
+            cur.close()
             return
-        
+
         if not instances:
             logger.warning(f"[AI] No instances found for study {study_id}")
-            release_connection(conn)
+            cur.close()
             return
-        
+
         # Download DICOM files
         tmpdir = tempfile.mkdtemp()
         dicom_paths = []
-        
+
         for i, instance in enumerate(instances[:10]):
             instance_id = instance.get('ID')
             try:
@@ -103,25 +137,25 @@ def run_ai_analysis_task(study_id: int, force: bool = False):
                 dicom_paths.append(dicom_path)
             except Exception as e:
                 logger.warning(f"[AI] Error downloading instance: {e}")
-        
+
         if not dicom_paths:
             logger.error(f"[AI] No DICOM files downloaded for study {study_id}")
-            release_connection(conn)
+            cur.close()
             return
-        
+
         # Run AI analysis
         logger.info(f"[AI] Analyzing {len(dicom_paths)} images for study {study_id}")
         result = analyze_dicom_series(dicom_paths, max_slices=5)
-        
+
         # Store results
         findings = result.get('findings', [])
         predictions = result.get('predictions', {})
         confidence = max([f['confidence'] for f in findings], default=0)
-        
+
         # Delete existing results if force
         if force:
             cur.execute("DELETE FROM ai_analysis WHERE study_id = %s", (study_id,))
-        
+
         store_ai_results(
             patient_id=patient_id,
             study_id=study_id,
@@ -131,9 +165,9 @@ def run_ai_analysis_task(study_id: int, force: bool = False):
             db_cursor=cur
         )
         conn.commit()
-        
+
         logger.info(f"[AI] Study {study_id}: {len(findings)} findings, max confidence: {confidence:.1%}")
-        
+
         # Cleanup
         for path in dicom_paths:
             try:
@@ -144,16 +178,14 @@ def run_ai_analysis_task(study_id: int, force: bool = False):
             os.rmdir(tmpdir)
         except:
             pass
-        
+
         cur.close()
-        release_connection(conn)
-        
+
     except Exception as e:
         logger.error(f"[AI] Error processing study {study_id}: {e}")
-        try:
+    finally:
+        if conn is not None:
             release_connection(conn)
-        except:
-            pass
 
 
 # ── API Endpoints ─────────────────────────────────────────
@@ -162,10 +194,16 @@ def run_ai_analysis_task(study_id: int, force: bool = False):
 async def ai_status(current_user: User = Depends(AuthUtils.get_current_user)):
     """Check AI model status and database statistics"""
     try:
-        from core.ai_analysis import get_model
-        
-        model = get_model()
-        model_loaded = model is not None
+        if os.getenv("AI_GRPC_TARGET", "").strip():
+            repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+            if repo_root not in sys.path:
+                sys.path.insert(0, repo_root)
+            from shared import ai_grpc_client
+            model_loaded = ai_grpc_client.health_check(timeout=3.0)
+        else:
+            from core.ai_analysis import get_model
+            model = get_model()
+            model_loaded = model is not None
         
         conn = get_connection()
         cur = conn.cursor()

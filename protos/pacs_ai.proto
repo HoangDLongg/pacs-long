@@ -1,0 +1,87 @@
+syntax = "proto3";
+
+package pacs.ai.v1;
+
+// Dedicated AI inference microservice (Embeddings, Reranking, Chest X-Ray Screening)
+service PacsAIService {
+  // Single text -> 1024-d normalized embedding vector (with in-memory LRU cache for queries)
+  rpc EmbedText (EmbedRequest) returns (EmbedResponse);
+
+  // Batch texts -> 1024-d normalized embedding vectors
+  rpc EmbedBatch (EmbedBatchRequest) returns (EmbedBatchResponse);
+
+  // Cross-encoder reranking of candidate passages
+  rpc Rerank (RerankRequest) returns (RerankResponse);
+
+  // Chest X-Ray screening via TorchXRayVision (fetches DICOM slices directly from local Orthanc)
+  rpc AnalyzeStudy (AnalyzeStudyRequest) returns (AnalyzeStudyResponse);
+}
+
+message EmbedRequest {
+  string text = 1;
+  string prefix = 2; // "query" or "passage"
+}
+
+message EmbedResponse {
+  repeated float vector = 1 [packed = true];
+  int32 dim = 2;
+  bool cache_hit = 3;
+  float latency_ms = 4;
+}
+
+message EmbedBatchRequest {
+  repeated string texts = 1;
+  string prefix = 2;
+}
+
+message FloatVector {
+  repeated float values = 1 [packed = true];
+}
+
+message EmbedBatchResponse {
+  repeated FloatVector items = 1;
+  int32 dim = 2;
+  float latency_ms = 3;
+}
+
+message RerankCandidate {
+  string id = 1;
+  string text = 2;
+}
+
+message RerankRequest {
+  string query = 1;
+  repeated RerankCandidate candidates = 2;
+  int32 top_k = 3;
+}
+
+message RerankItem {
+  string id = 1;
+  float score = 2;
+}
+
+message RerankResponse {
+  repeated RerankItem results = 1;
+  float latency_ms = 2;
+}
+
+message AnalyzeStudyRequest {
+  int32 study_id = 1;
+  string orthanc_id = 2;
+  int32 max_slices = 3;
+}
+
+message PathologyFinding {
+  string disease = 1;
+  float confidence = 2;
+}
+
+message AnalyzeStudyResponse {
+  repeated PathologyFinding findings = 1;
+  map<string, float> predictions = 2;
+  float max_confidence = 3;
+  string model_version = 4;
+  int32 analyzed_slices = 5;
+  float latency_ms = 6;
+  string error = 7;
+}

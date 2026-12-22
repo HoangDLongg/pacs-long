@@ -77,6 +77,34 @@ def rerank(query: str, candidates: List[Dict], top_k: int = 5) -> List[Dict]:
     if not RERANK_ENABLED:
         return candidates[:top_k]
 
+    if os.getenv("AI_GRPC_TARGET", "").strip():
+        try:
+            import sys, time
+            repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+            if repo_root not in sys.path:
+                sys.path.insert(0, repo_root)
+            from shared import ai_grpc_client
+
+            t0 = time.time()
+            indexed = [
+                (str(i), f"{c.get('findings', '')} {c.get('conclusion', '')}")
+                for i, c in enumerate(candidates)
+            ]
+            ranked = ai_grpc_client.rerank(query, indexed, top_k=top_k)
+            elapsed_ms = (time.time() - t0) * 1000
+            out = []
+            for idx_str, score in ranked:
+                item = candidates[int(idx_str)]
+                item["rerank_score"] = float(score)
+                out.append(item)
+            if out:
+                logger.info("[Reranker-gRPC] %d → top %d, best=%.3f (%.0fms)",
+                            len(candidates), len(out), out[0].get("rerank_score", 0), elapsed_ms)
+                return out
+        except Exception as e:
+            logger.warning("[Reranker-gRPC] Failed (%s), returning unranked", e)
+            return candidates[:top_k]
+
     try:
         model = get_reranker()
     except Exception:

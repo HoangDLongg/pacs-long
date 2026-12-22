@@ -128,48 +128,56 @@ async def upload_dicom(
 
         conn.commit()
         
-        # 6. Run AI analysis directly from file bytes (no Orthanc needed)
+        # 6. Run AI analysis (via gRPC ai-worker if enabled, otherwise local bytes)
         ai_queued = False
         try:
-            from core.ai_analysis import analyze_dicom_bytes, store_ai_results
             import threading
-            
-            def run_ai_from_bytes():
-                try:
-                    logger_ai = logging.getLogger("ai_analysis")
-                    print(f"[AI] Starting analysis for study {study_db_id_for_ai}")
-                    analysis = analyze_dicom_bytes(file_bytes, file.filename)
-                    print(f"[AI] Analysis result: success={analysis.get('success')}, error={analysis.get('error', 'none')}, findings={len(analysis.get('findings', []))}")
-                    if analysis.get('success'):
-                        # Get patient_id from study
-                        conn_ai = get_connection()
-                        cur_ai = conn_ai.cursor()
-                        cur_ai.execute("SELECT patient_id FROM studies WHERE id = %s", (study_db_id_for_ai,))
-                        prow = cur_ai.fetchone()
-                        if prow:
-                            store_ai_results(
-                                prow[0],           # patient_id
-                                study_db_id_for_ai, # study_id
-                                analysis['findings'],
-                                analysis['predictions'],
-                                analysis['confidence'],
-                                cur_ai             # db_cursor
-                            )
-                            conn_ai.commit()
-                            print(f"[AI] Results stored for study {study_db_id_for_ai} into DB!")
+            if os.getenv("AI_GRPC_TARGET", "").strip() and orthanc_study_id:
+                from api.ai_analysis import run_ai_analysis_task
+                thread = threading.Thread(
+                    target=run_ai_analysis_task,
+                    args=(study_db_id_for_ai, True),
+                    daemon=True,
+                )
+                thread.start()
+                ai_queued = True
+            else:
+                from core.ai_analysis import analyze_dicom_bytes, store_ai_results
+
+                def run_ai_from_bytes():
+                    try:
+                        print(f"[AI] Starting analysis for study {study_db_id_for_ai}")
+                        analysis = analyze_dicom_bytes(file_bytes, file.filename)
+                        print(f"[AI] Analysis result: success={analysis.get('success')}, error={analysis.get('error', 'none')}, findings={len(analysis.get('findings', []))}")
+                        if analysis.get('success'):
+                            conn_ai = get_connection()
+                            cur_ai = conn_ai.cursor()
+                            cur_ai.execute("SELECT patient_id FROM studies WHERE id = %s", (study_db_id_for_ai,))
+                            prow = cur_ai.fetchone()
+                            if prow:
+                                store_ai_results(
+                                    prow[0],
+                                    study_db_id_for_ai,
+                                    analysis['findings'],
+                                    analysis['predictions'],
+                                    analysis['confidence'],
+                                    cur_ai
+                                )
+                                conn_ai.commit()
+                                print(f"[AI] Results stored for study {study_db_id_for_ai} into DB!")
+                            else:
+                                print(f"[AI] WARNING: Study {study_db_id_for_ai} not found in DB")
+                            cur_ai.close()
+                            release_connection(conn_ai)
                         else:
-                            print(f"[AI] WARNING: Study {study_db_id_for_ai} not found in DB")
-                        cur_ai.close()
-                        release_connection(conn_ai)
-                    else:
-                        print(f"[AI] ERROR: Analysis failed: {analysis.get('error', 'unknown')}")
-                except Exception as e:
-                    import traceback
-                    print(f"[AI] Background FATAL ERROR: {e}\n{traceback.format_exc()}")
-            
-            thread = threading.Thread(target=run_ai_from_bytes, daemon=True)
-            thread.start()
-            ai_queued = True
+                            print(f"[AI] ERROR: Analysis failed: {analysis.get('error', 'unknown')}")
+                    except Exception as e:
+                        import traceback
+                        print(f"[AI] Background FATAL ERROR: {e}\n{traceback.format_exc()}")
+
+                thread = threading.Thread(target=run_ai_from_bytes, daemon=True)
+                thread.start()
+                ai_queued = True
         except Exception as ai_err:
             print(f"[WARN] AI analysis trigger failed: {ai_err}")
         

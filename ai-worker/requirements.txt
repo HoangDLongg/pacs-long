@@ -1,0 +1,12 @@
+# Single shared AI runtime (install CPU PyTorch first: pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu)
+grpcio>=1.68.0,<1.72.0
+grpcio-health-checking>=1.68.0,<1.72.0
+protobuf>=5.26.1,<6.0
+python-dotenv>=1.0.1
+numpy<2
+requests>=2.32.3
+Pillow>=10.0.0
+pydicom==2.4.4
+sentence-transformers>=2.7.0
+torchxrayvision>=1.0.0
+scikit-image>=0.20.0

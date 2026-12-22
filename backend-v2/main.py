@@ -193,16 +193,27 @@ def health_check():
     """
     db = _check_database()
     orthanc = _check_orthanc()
+    checks = {
+        "database": db,
+        "orthanc": orthanc,
+    }
+    if os.getenv("AI_GRPC_TARGET", "").strip():
+        try:
+            repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+            if repo_root not in sys.path:
+                sys.path.insert(0, repo_root)
+            from shared import ai_grpc_client
+            ok = ai_grpc_client.health_check(timeout=2.0)
+            checks["ai_grpc"] = {"status": "ok" if ok else "down", "target": os.getenv("AI_GRPC_TARGET")}
+        except Exception as e:
+            checks["ai_grpc"] = {"status": "down", "error": str(e)[:120]}
 
     overall_ok = db["status"] == "ok"
     body = {
         "status": "ok" if overall_ok else "degraded",
         "service": "PACS++ API v2",
         "version": "2.0",
-        "checks": {
-            "database": db,
-            "orthanc": orthanc,
-        },
+        "checks": checks,
     }
     return JSONResponse(status_code=200 if overall_ok else 503, content=body)
 
