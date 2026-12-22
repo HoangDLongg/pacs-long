@@ -51,10 +51,10 @@ function renderMarkdown(text) {
 // ── Quick Actions ──────────────────────────────────────────────────
 
 const QUICK_ACTIONS = [
-  { label: "Tìm bệnh nhân", query: "Tìm bệnh nhân Nguyễn Văn A" },
-  { label: "Thống kê tháng này", query: "Tháng này có bao nhiêu ca chụp?" },
+  { label: "Hồ sơ + AI (A000801)", query: "Nguyen Van Tuan bi benh gi va ket qua AI la gi?" },
+  { label: "BN bị viêm phổi", query: "Những bệnh nhân bị viêm phổi" },
   { label: "Ca chụp gần đây", query: "Cho tôi xem 10 ca chụp gần đây" },
-  { label: "CT não tháng 5", query: "Tìm ca CT não trong tháng 5" },
+  { label: "Thống kê hệ thống", query: "Thống kê tổng số ca chụp theo modality" },
 ];
 
 // ── Sub-components ─────────────────────────────────────────────────
@@ -67,7 +67,7 @@ function ChatMessage({ message, isUser, isSystem }) {
     <div className={`chat-message ${msgClass}`}>
       {!isSystem && <div className="chat-avatar">{avatarLabel}</div>}
       <div className="chat-bubble">
-        {message.isLoading ? (
+        {message.isLoading && !message.content ? (
           <div className="chat-loading">
             <div className="dot" />
             <div className="dot" />
@@ -76,7 +76,9 @@ function ChatMessage({ message, isUser, isSystem }) {
         ) : (
           <div
             className="chat-text"
-            dangerouslySetInnerHTML={{ __html: renderMarkdown(message.content) }}
+            dangerouslySetInnerHTML={{
+              __html: renderMarkdown(message.content) + (message.isLoading ? '<span class="stream-cursor">▍</span>' : ''),
+            }}
           />
         )}
         {message.intent && (
