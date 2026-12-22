@@ -44,12 +44,12 @@ def run_ai_analysis(study_id: int) -> Optional[Dict]:
             release_db(conn)
 
 def search_patients(query: str) -> List[Dict]:
-    """Search patients by name/ID and return their studies."""
-    words = re.findall(r'[A-Za-zÀ-ỹ]{2,}', query)
+    """Search patients by name or alphanumeric patient_id (e.g. A000801, AP-95DK) and return their studies."""
+    words = re.findall(r'[A-Za-zÀ-ỹ0-9][A-Za-zÀ-ỹ0-9\-]{1,}', query)
     skip = {'tìm', 'bệnh', 'nhân', 'báo', 'cáo', 'thông', 'tin', 'của',
             'cho', 'xem', 'kiếm', 'có', 'bị', 'ca', 'chụp', 'và', 'hay', 'hoặc',
             'tiến', 'trình', 'lịch', 'sử', 'nguy', 'cơ', 'tương', 'tự', 'so', 'sánh',
-            'giải', 'thích', 'kết', 'luận', 'bất', 'thường', 'chưa', 'đọc'}
+            'giải', 'thích', 'kết', 'luận', 'bất', 'thường', 'chưa', 'đọc', 'bn', 'hồ', 'sơ'}
     name_parts = [w for w in words if w.lower() not in skip]
     if not name_parts:
         return []

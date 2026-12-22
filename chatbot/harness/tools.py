@@ -227,11 +227,15 @@ def _tool_get_pacs_stats(args: Dict[str, Any]) -> ToolResult:
         f"- Tổng ca chụp: {stats.get('studies', 0)}",
         f"- Tổng báo cáo chẩn đoán: {stats.get('reports', 0)}",
     ]
-    by_mod = stats.get("by_modality") or []
-    if by_mod:
+    by_mod = stats.get("by_modality") or {}
+    if isinstance(by_mod, dict) and by_mod:
+        lines.append("- Phân bố theo modality: " + ", ".join(f"{k}: {v}" for k, v in by_mod.items()))
+    elif isinstance(by_mod, list) and by_mod:
         lines.append("- Phân bố theo modality: " + ", ".join(f"{m['modality']}: {m['count']}" for m in by_mod))
-    by_status = stats.get("by_status") or []
-    if by_status:
+    by_status = stats.get("by_status") or {}
+    if isinstance(by_status, dict) and by_status:
+        lines.append("- Phân bố theo trạng thái: " + ", ".join(f"{k}: {v}" for k, v in by_status.items()))
+    elif isinstance(by_status, list) and by_status:
         lines.append("- Phân bố theo trạng thái: " + ", ".join(f"{s['status']}: {s['count']}" for s in by_status))
 
     return ToolResult(
