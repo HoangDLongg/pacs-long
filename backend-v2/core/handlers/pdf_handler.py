@@ -11,8 +11,13 @@ async def _llm_generate(prompt: str, system_prompt: str = "", temperature: float
     """Multi-LLM generate: Groq → Gemini → Ollama. Trả về text hoặc rỗng."""
     import httpx
 
+    openrouter_key = os.getenv("OPENROUTER_API_KEY", "").strip()
+    openrouter_models = [m.strip() for m in os.getenv(
+        "OPENROUTER_MODELS",
+        "nvidia/nemotron-3-ultra-550b-a55b:free,nvidia/nemotron-3.5-lightning:free,openrouter/free"
+    ).split(",") if m.strip()]
     groq_key = os.getenv("GROQ_API_KEY", "")
-    groq_model = os.getenv("GROQ_MODEL", "qwen/qwen3-32b")
+    groq_model = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
     gemini_key = os.getenv("GEMINI_API_KEY", "")
     gemini_model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
     ollama_url = os.getenv("OLLAMA_URL", "http://localhost:11434")
@@ -22,6 +27,35 @@ async def _llm_generate(prompt: str, system_prompt: str = "", temperature: float
     if system_prompt:
         messages.append({"role": "system", "content": system_prompt})
     messages.append({"role": "user", "content": prompt})
+
+    # LLM #0: OpenRouter
+    if openrouter_key:
+        for or_model in openrouter_models:
+            try:
+                async with httpx.AsyncClient(timeout=35.0) as client:
+                    resp = await client.post(
+                        "https://openrouter.ai/api/v1/chat/completions",
+                        headers={
+                            "Authorization": f"Bearer {openrouter_key}",
+                            "Content-Type": "application/json",
+                            "HTTP-Referer": "https://pacs.noace.dev",
+                            "X-Title": "PACS++ Mini",
+                        },
+                        json={
+                            "model": or_model,
+                            "messages": messages,
+                            "temperature": temperature,
+                            "max_tokens": max(num_predict, 512),
+                            "reasoning": {"effort": "low"},
+                        },
+                    )
+                    if resp.status_code == 200:
+                        text = (resp.json().get("choices", [{}])[0].get("message", {}).get("content") or "").strip()
+                        if text:
+                            logger.info("[PDF] OpenRouter (%s) OK (%d chars)", or_model, len(text))
+                            return text
+            except Exception as e:
+                logger.warning("[PDF] OpenRouter %s failed: %s", or_model, e)
 
     # LLM #1: Groq
     if groq_key:

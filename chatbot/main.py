@@ -18,6 +18,11 @@ sys.path.append(os.path.join(os.path.dirname(__file__), "..", "backend-v2"))
 
 from api.chat_router import router as chat_router
 from api.upload_router import router as upload_router
+from hybrid.llm_stream import (
+    USE_OPENROUTER, OPENROUTER_MODELS,
+    USE_GROQ, GROQ_MODEL,
+    USE_GEMINI, GEMINI_MODEL,
+)
 from utils.database import init_db
 from utils.models import get_embedding_model, get_knowledge_graph
 
@@ -90,7 +95,13 @@ async def auth_middleware(request, call_next):
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "model": OLLAMA_MODEL, "rag": "hybrid (vector+bm25+graph+pdf)"}
+    active_model = (
+        OPENROUTER_MODELS[0] if (USE_OPENROUTER and OPENROUTER_MODELS)
+        else GROQ_MODEL if USE_GROQ
+        else GEMINI_MODEL if USE_GEMINI
+        else OLLAMA_MODEL
+    )
+    return {"status": "ok", "model": active_model, "rag": "hybrid (vector+bm25+graph+pdf)"}
 
 # Include routers
 app.include_router(chat_router, prefix="/api/chat", tags=["Chat"])

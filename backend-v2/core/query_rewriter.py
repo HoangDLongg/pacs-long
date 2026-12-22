@@ -198,6 +198,35 @@ def rewrite_llm(query: str, history: List[Dict]) -> Optional[str]:
         {"role": "user", "content": prompt},
     ]
 
+    # LLM #0: OpenRouter
+    if getattr(config, "OPENROUTER_API_KEY", ""):
+        for or_model in getattr(config, "OPENROUTER_MODELS", []):
+            try:
+                resp = requests.post(
+                    "https://openrouter.ai/api/v1/chat/completions",
+                    headers={
+                        "Authorization": f"Bearer {config.OPENROUTER_API_KEY}",
+                        "Content-Type": "application/json",
+                        "HTTP-Referer": "https://pacs.noace.dev",
+                        "X-Title": "PACS++ Mini",
+                    },
+                    json={
+                        "model": or_model,
+                        "messages": messages,
+                        "temperature": 0.1,
+                        "max_tokens": 512,
+                        "reasoning": {"effort": "low"},
+                    },
+                    timeout=(10, 30),
+                )
+                if resp.status_code == 200:
+                    rewritten = (resp.json().get("choices", [{}])[0].get("message", {}).get("content") or "").strip()
+                    if rewritten and rewritten != query:
+                        logger.info("[QueryRewrite] OpenRouter (%s): '%s' → '%s'", or_model, query, rewritten)
+                        return rewritten
+            except Exception as e:
+                logger.warning("[QueryRewrite] OpenRouter %s failed: %s", or_model, e)
+
     # LLM #1: Groq
     if config.GROQ_API_KEY:
         try:

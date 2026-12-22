@@ -166,11 +166,39 @@ async def generate(
     model: Optional[str] = None,
     max_tokens: int = 2048,
 ) -> str:
-    """Multi-LLM generate: Groq → Gemini → Ollama. Trả về text."""
+    """Multi-LLM generate: OpenRouter → Groq → Gemini → Ollama. Trả về text."""
     messages: List[Dict] = []
     if system:
         messages.append({"role": "system", "content": _sanitize_text(system)})
     messages.append({"role": "user", "content": _sanitize_text(prompt)})
+
+    # LLM #0: OpenRouter
+    if getattr(config, "OPENROUTER_API_KEY", ""):
+        for or_model in getattr(config, "OPENROUTER_MODELS", []):
+            try:
+                async with httpx.AsyncClient(timeout=45.0) as client:
+                    resp = await client.post(
+                        "https://openrouter.ai/api/v1/chat/completions",
+                        headers={
+                            "Authorization": f"Bearer {config.OPENROUTER_API_KEY}",
+                            "Content-Type": "application/json",
+                            "HTTP-Referer": "https://pacs.noace.dev",
+                            "X-Title": "PACS++ Mini",
+                        },
+                        json={
+                            "model": or_model,
+                            "messages": messages,
+                            "temperature": temperature,
+                            "max_tokens": max(max_tokens, 512),
+                            "reasoning": {"effort": "low"},
+                        },
+                    )
+                    if resp.status_code == 200:
+                        text = (resp.json().get("choices", [{}])[0].get("message", {}).get("content") or "").strip()
+                        if text:
+                            return text
+            except Exception as e:
+                log.warning("[LLM] OpenRouter %s failed: %s", or_model, e)
 
     # LLM #1: Groq
     if config.GROQ_API_KEY:
